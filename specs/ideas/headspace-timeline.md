@@ -1,0 +1,82 @@
+[root](../../README.md) / [specs](../README.md) / [ideas](./README.md) / headspace-timeline
+
+# Headspace timeline
+
+## Value
+
+The [last working day dashboard](./last-working-day-dashboard.md) says *what* was done.
+It does not say how much of the day it took. Activity in Azure DevOps leaves timestamps,
+and each one stands for a stretch of attention around it: reading before, settling after.
+Turning those points into blocks on a timeline shows how long the day really was, where
+the gaps were, and when many things were going on at once.
+
+## Cost rule
+
+- Every activity holds **±7.5 minutes** of headspace (a 15-minute window).
+- Windows that overlap or touch merge into one **block**.
+- A block shorter than **30 minutes** is widened to 30, centred on its middle, and blocks
+  that then overlap merge again. A lone activity costs 30 minutes; adding a second one
+  close by never makes the block shorter.
+- A day's **headspace** is the sum of its blocks.
+
+The defaults are a personal estimate, not a research result. They lean on *attention
+residue* (Leroy, 2009: attention stays partly on the previous task after switching) and
+Gloria Mark's interruption studies (on the order of 20+ minutes to get back to an
+interrupted task). All three numbers are settings.
+
+## Activity sources
+
+First iteration:
+
+- the subject user's **work item changes** (already loaded by the dashboard),
+- the subject user's **pull request comments** and the **pull requests they created**,
+  read from the same candidate set as the PRs tab (own + active + updated since the day
+  on screen), one threads call each. Resolved threads count too: work done is work done.
+
+Later, in this order:
+
+1. **Confluence**: page versions and comments by the user. A new Insights setting for site,
+   email and a read-only *scoped* API token, entered at runtime and stored in
+   `chrome.storage.local` only. Lives under `src/atlassian/`, not `src/devops/`, and asks
+   for the site's host permission when the token is saved rather than at install.
+2. **Commits** as a toggle: searched per repository, so costly, and a commit's time is when
+   it was made, not pushed.
+
+The timeline is built from a plain list of `{ at, source }` points, so a new source only
+adds points.
+
+## Layout
+
+On the dashboard, a strip above the two columns:
+
+- One row per day on screen (a joined weekend gives each of its days a row).
+- A shared axis of **07:00–19:00**, stretched only when activity falls outside it, so days
+  compare on one scale and an evening stands out by stretching the frame.
+- **Collapsed** (default): general activity only. Stepped bars whose height is the number
+  of overlapping windows at that moment, coloured by source, over a thin band marking the
+  blocks; the day's total at the row's end.
+- **Expanded**: one lane per source on the same axis, each with its own total. A lane is
+  measured on its own, so the lanes can add up to more than the collapsed total, which
+  counts overlapping work once.
+- The heading gains the headspace total for everything on screen.
+- **What was done** gains a **Pull requests** group below the work items.
+
+## Settings
+
+Insights region: window minutes (15), shortest block minutes (30), frame start and end
+hours (7, 19). Empty or unusable values fall back to the defaults.
+
+## Deferred
+
+- A page of its own over a week or more, one row per day with totals.
+- Confluence and commits as sources (above).
+- Linking a block to the rows it is made of.
+
+## Open questions
+
+- Whether the PR candidate read stays affordable when stepping weeks back.
+- Whether the cost numbers match how the days felt; adjust the defaults after use.
+
+## Promotion criteria
+
+Promote once the totals have been compared against a few remembered days.
