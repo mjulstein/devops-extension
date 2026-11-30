@@ -30,10 +30,6 @@
   background: var(--color-accent);
 }
 
-.pullRequestSwatch {
-  background: var(--color-success);
-}
-
 .bandSwatch {
   block-size: 3px;
   background: var(--color-text-secondary);
@@ -96,10 +92,6 @@
   fill: var(--color-accent);
 }
 
-.pullRequest {
-  fill: var(--color-success);
-}
-
 .band {
   fill: var(--color-text-secondary);
 }
@@ -108,4 +100,32 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
+}
+
+.review {
+  fill: var(--color-warning);
+}
+
+.reviewSwatch {
+  background: var(--color-warning);
+}
+
+.ownPullRequest {
+  fill: var(--color-success);
+}
+
+.ownPullRequestSwatch {
+  background: var(--color-success);
+}
+
+.modeSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.modeActive {
+  background: var(--color-accent-surface-strong);
+  border-color: var(--color-accent-border);
 }

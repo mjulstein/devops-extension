@@ -26,12 +26,20 @@ interrupted task). All three numbers are settings.
 
 ## Activity sources
 
-First iteration:
+First iteration, three sources, each its own colour and lane:
 
-- the subject user's **work item changes** (already loaded by the dashboard),
-- the subject user's **pull request comments** and the **pull requests they created**,
-  read from the same candidate set as the PRs tab (own + active + updated since the day
-  on screen), one threads call each. Resolved threads count too: work done is work done.
+- **Work items**: the subject user's work item changes (already loaded by the dashboard).
+- **Reviews**: the user's comments on pull requests somebody else opened. Always counted.
+- **Your PRs**: pull requests the user opened, read one of two ways by a switch on the
+  timeline (remembered per browser, default *opened*), never both:
+  - *opened + comments*: when each was opened, plus the user's comments on it;
+  - *commits*: the user's commits on it, at their **author date** (when the work was
+    done, which a rebase does not move). Read with one `/commits` call per own PR, only
+    in this mode.
+
+Pull requests come from the same candidate set as the PRs tab (own + active + updated
+since the day on screen), one threads call each; a PR opened after the day still brings
+that day's commits. Resolved threads count too: work done is work done.
 
 Later, in this order:
 
@@ -39,8 +47,8 @@ Later, in this order:
    email and a read-only *scoped* API token, entered at runtime and stored in
    `chrome.storage.local` only. Lives under `src/atlassian/`, not `src/devops/`, and asks
    for the site's host permission when the token is saved rather than at install.
-2. **Commits** as a toggle: searched per repository, so costly, and a commit's time is when
-   it was made, not pushed.
+2. **Commits outside pull requests** (pushed straight to a branch): searched per
+   repository, so costly. Commits on the user's own PRs are already in (above).
 
 The timeline is built from a plain list of `{ at, source }` points, so a new source only
 adds points.
@@ -59,7 +67,7 @@ On the dashboard, a strip above the two columns:
   measured on its own, so the lanes can add up to more than the collapsed total, which
   counts overlapping work once.
 - The heading gains the headspace total for everything on screen.
-- **What was done** gains a **Pull requests** group below the work items.
+- **What was done** gains **Your PRs** and **Reviewed** groups below the work items.
 
 ## Settings
 
@@ -80,8 +88,8 @@ hours (7, 19). Empty or unusable values fall back to the defaults.
 ## Status
 
 First iteration implemented on the dashboard (see [`src/workday`](../../src/workday/README.md)):
-work item changes and PR activity, collapsed and expanded rows, the heading total, the
-Pull requests group and the four settings. Not yet compared against real days.
+work items, reviews and your PRs (opened + comments or commits), collapsed and expanded
+rows, the heading total, the Your PRs / Reviewed groups and the four settings. Not yet compared against real days.
 
 ## Promotion criteria
 

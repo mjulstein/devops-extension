@@ -6,9 +6,20 @@
 // blocks is the day's headspace. Pure, and blind to where points come from: a
 // source only adds `{ at, source }` points.
 
-export type HeadspaceSource = 'workItem' | 'pullRequest';
+/**
+ * Work item changes; comments on pull requests somebody else opened; and the
+ * user's own pull requests, read either as opened-plus-comments or as commits
+ * (`OwnPullRequestMode`), never both.
+ */
+export type HeadspaceSource = 'workItem' | 'review' | 'ownPullRequest';
 
-export const SOURCES: HeadspaceSource[] = ['workItem', 'pullRequest'];
+export const SOURCES: HeadspaceSource[] = [
+  'workItem',
+  'review',
+  'ownPullRequest'
+];
+
+export type OwnPullRequestMode = 'opened' | 'commits';
 
 export interface HeadspacePoint {
   /** Epoch ms. */
@@ -135,7 +146,7 @@ export interface Step extends Interval {
 }
 
 function zeroCounts(): Record<HeadspaceSource, number> {
-  return { workItem: 0, pullRequest: 0 };
+  return { workItem: 0, review: 0, ownPullRequest: 0 };
 }
 
 /** How many windows overlap at each moment, per source. Gaps are left out. */

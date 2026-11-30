@@ -17,7 +17,7 @@ const wi = (minute: number): HeadspacePoint => ({
 });
 const pr = (minute: number): HeadspacePoint => ({
   at: minute * MIN,
-  source: 'pullRequest'
+  source: 'review'
 });
 
 describe('buildBlocks', () => {
@@ -56,12 +56,12 @@ describe('overlapSteps', () => {
     const steps = overlapSteps([wi(0), pr(5), wi(100)], DEFAULT_RULE);
     expect(peak(steps)).toBe(2);
     const both = steps.find(
-      (s) => s.counts.workItem === 1 && s.counts.pullRequest === 1
+      (s) => s.counts.workItem === 1 && s.counts.review === 1
     );
     expect(both).toEqual({
       start: -2.5 * MIN,
       end: 7.5 * MIN,
-      counts: { workItem: 1, pullRequest: 1 }
+      counts: { workItem: 1, review: 1, ownPullRequest: 0 }
     });
     expect(steps.every((s) => s.start < 13 * MIN || s.start >= 92 * MIN)).toBe(
       true

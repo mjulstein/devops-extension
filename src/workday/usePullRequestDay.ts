@@ -7,7 +7,9 @@ import type { PullRequestDayItem } from '@/devops/pullRequestDay';
 /** The subject user's pull request activity across the days on screen. */
 export function usePullRequestDay(
   settings: Settings | null,
-  span: DayRange | null
+  span: DayRange | null,
+  /** Read the commits on the user's own PRs too. */
+  commits: boolean
 ) {
   const [items, setItems] = useState<PullRequestDayItem[]>([]);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -15,7 +17,7 @@ export function usePullRequestDay(
 
   const from = span?.from ?? null;
   const to = span?.to ?? null;
-  const key = from && to ? `${from}|${to}` : null;
+  const key = from && to ? `${from}|${to}|${String(commits)}` : null;
 
   useEffect(() => {
     if (!settings || !from || !to) {
@@ -29,7 +31,8 @@ export function usePullRequestDay(
           payload: {
             settings,
             from: dayStart(from).getTime(),
-            to: dayStart(addDays(to, 1)).getTime()
+            to: dayStart(addDays(to, 1)).getTime(),
+            commits
           }
         }),
         'FETCH_WORK_DAY_PULL_REQUESTS'
@@ -44,12 +47,12 @@ export function usePullRequestDay(
         setItems([]);
         setError(response.error);
       }
-      setLoadedFor(`${from}|${to}`);
+      setLoadedFor(`${from}|${to}|${String(commits)}`);
     })();
     return () => {
       cancelled = true;
     };
-  }, [settings, from, to]);
+  }, [settings, from, to, commits]);
 
   const current = key !== null && loadedFor === key;
   return {

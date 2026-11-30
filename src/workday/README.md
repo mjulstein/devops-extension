@@ -33,10 +33,16 @@ no working day is remembered in `chrome.storage.local` under
   the columns: a row per day with stepped bars (overlap count, coloured by
   source) over a band of blocks and the total at the end; a day expands into
   a lane per source. All rows share one axis and one bar scale.
-- `usePullRequestDay.ts` — the user's PR comments and created PRs across the
-  days on screen (`FETCH_WORK_DAY_PULL_REQUESTS`, calls in
-  [`src/devops/pullRequestDay.ts`](../devops/pullRequestDay.ts)), for the
-  timeline and the **Pull requests** group under What was done.
+- `usePullRequestDay.ts` — the user's PR activity across the days on screen
+  (`FETCH_WORK_DAY_PULL_REQUESTS`, calls in
+  [`src/devops/pullRequestDay.ts`](../devops/pullRequestDay.ts)): comments,
+  PRs opened, and in commits mode the user's commits on their own PRs.
+- `pullRequestPoints.ts` — turns that into timeline points: comments on
+  others' PRs are **Reviews**, always; the user's own PRs are **Your PRs**,
+  as opened + comments or as commits, never both. Also the row notes for the
+  **Your PRs** and **Reviewed** groups under What was done.
+- `useOwnPullRequestMode.ts` — the timeline's *opened + comments / commits*
+  switch, remembered browser-locally (`workDayOwnPullRequestMode`).
 - `useReplies.ts` — the **Mentioned you** / **Replied to you** groups: threads
   from the last 14 days, independent of Back / Forward, read through
   `FETCH_WORK_DAY_REPLIES`. **✓ Seen** is browser-local (`workDayRepliesSeen`)

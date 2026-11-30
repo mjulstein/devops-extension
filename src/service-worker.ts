@@ -992,7 +992,12 @@ type RuntimeMessage =
     }
   | {
       type: 'FETCH_WORK_DAY_PULL_REQUESTS';
-      payload: { settings: Settings; from: number; to: number };
+      payload: {
+        settings: Settings;
+        from: number;
+        to: number;
+        commits: boolean;
+      };
     }
   | {
       type: 'FETCH_WORK_DAY_REPLIES';
@@ -1367,14 +1372,15 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'FETCH_WORK_DAY_PULL_REQUESTS') {
-      const { settings, from, to } = message.payload;
+      const { settings, from, to, commits } = message.payload;
       resolveWorkItemsContext(settings)
         .then((context) =>
           fetchPullRequestDay(
             context.organization,
             context.project,
             settings.assignedTo,
-            { from, to }
+            { from, to },
+            commits
           )
         )
         .then((result) => sendResponse({ ok: true, result }))

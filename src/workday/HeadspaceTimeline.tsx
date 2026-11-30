@@ -11,6 +11,7 @@ import {
   SOURCES,
   totalMinutes,
   type HeadspacePoint,
+  type OwnPullRequestMode,
   type HeadspaceRule,
   type HeadspaceSource,
   type Interval
@@ -26,7 +27,8 @@ export interface TimelineDay {
 
 const SOURCE_LABEL: Record<HeadspaceSource, string> = {
   workItem: 'Work items',
-  pullRequest: 'Pull requests'
+  review: 'Reviews',
+  ownPullRequest: 'Your PRs'
 };
 
 const HOUR = 3_600_000;
@@ -56,10 +58,15 @@ export function dayTotal(
  */
 export function HeadspaceTimeline({
   days,
-  rule
+  rule,
+  mode,
+  onModeChange
 }: {
   days: TimelineDay[];
   rule: HeadspaceRule;
+  /** How the user's own pull requests are read. */
+  mode: OwnPullRequestMode;
+  onModeChange: (mode: OwnPullRequestMode) => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
@@ -163,6 +170,33 @@ export function HeadspaceTimeline({
         <span className={classes.legendItem}>
           <span className={clsx(classes.swatch, classes.bandSwatch)} />
           Block
+        </span>
+        <span
+          className={classes.modeSwitch}
+          role="group"
+          aria-label="Your PRs count as"
+        >
+          Your PRs as
+          <Button
+            className={clsx(mode === 'opened' && classes.modeActive)}
+            isPressed={mode === 'opened'}
+            onClick={() => {
+              onModeChange('opened');
+            }}
+            description="Count your pull requests by when you opened them and your comments on them"
+          >
+            opened + comments
+          </Button>
+          <Button
+            className={clsx(mode === 'commits' && classes.modeActive)}
+            isPressed={mode === 'commits'}
+            onClick={() => {
+              onModeChange('commits');
+            }}
+            description="Count your pull requests by your commits on them, at their author date"
+          >
+            commits
+          </Button>
         </span>
       </div>
       <div className={classes.axisRow}>

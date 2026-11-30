@@ -1,4 +1,4 @@
-import { pullRequestDayItem } from './pullRequestDay';
+import { myCommitTimes, pullRequestDayItem } from './pullRequestDay';
 
 const ME = { id: 'me', displayName: 'Me Person', uniqueName: 'me@x' };
 const RANGE = {
@@ -70,6 +70,61 @@ describe('pullRequestDayItem', () => {
         ME,
         RANGE,
         'u'
+      )
+    ).toBeNull();
+  });
+});
+
+describe('myCommitTimes', () => {
+  it('keeps my commits inside the range by author date', () => {
+    const commits = {
+      value: [
+        {
+          author: {
+            name: 'Me Person',
+            email: 'ME@x',
+            date: '2026-11-10T09:00:00Z'
+          }
+        },
+        {
+          author: { name: 'Other', email: 'o@x', date: '2026-11-10T10:00:00Z' }
+        },
+        {
+          author: {
+            name: 'Me Person',
+            email: 'me@x',
+            date: '2026-11-12T09:00:00Z'
+          }
+        }
+      ]
+    };
+    expect(myCommitTimes(commits, ME, RANGE)).toEqual([
+      Date.parse('2026-11-10T09:00:00Z')
+    ]);
+  });
+
+  it('reads commits only for my own pull requests', () => {
+    const commits = {
+      value: [{ author: { email: 'me@x', date: '2026-11-10T09:00:00Z' } }]
+    };
+    const mine = pullRequestDayItem(
+      pr('me', '2026-11-01T00:00:00Z'),
+      threads(),
+      ME,
+      RANGE,
+      'u',
+      commits
+    );
+    expect(mine).toMatchObject({ ownedByMe: true, created: false });
+    expect(mine?.commitTimes).toHaveLength(1);
+    expect(
+      pullRequestDayItem(
+        pr('other', '2026-11-01T00:00:00Z'),
+        threads(),
+        ME,
+        RANGE,
+        'u',
+        commits
       )
     ).toBeNull();
   });

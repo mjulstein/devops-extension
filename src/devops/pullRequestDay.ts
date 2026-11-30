@@ -26,12 +26,50 @@ export interface PullRequestDayItem {
   url: string;
   repoName: string;
   status: string;
-  /** Created by the user inside the range. */
+  /** Opened by the user, whenever that was. */
+  ownedByMe: boolean;
+  /** Opened by the user inside the range. */
   created: boolean;
   /** Epoch ms of each of the user's comments inside the range. */
   commentTimes: number[];
   /** Epoch ms of the creation, when `created`. */
   createdAt: number | null;
+  /**
+   * Epoch ms of the user's commits on it inside the range, by author date
+   * (when the work was done, which a rebase does not move). Only read for
+   * pull requests the user opened, and only when asked for.
+   */
+  commitTimes: number[];
+}
+
+/** The user's commits from a pull request's `/commits`, inside the range. */
+export function myCommitTimes(
+  commits: unknown,
+  who: ReplyIdentity,
+  range: TimeRange
+): number[] {
+  const times: number[] = [];
+  for (const commit of valuesFrom(commits)) {
+    if (!isObject(commit) || !isObject(commit.author)) {
+      continue;
+    }
+    const author = commit.author;
+    const mine = isAuthor(
+      {
+        authorId: '',
+        authorName: text(author.name),
+        authorUniqueName: text(author.email),
+        content: '',
+        at: ''
+      },
+      who
+    );
+    const at = Date.parse(text(author.date));
+    if (mine && Number.isFinite(at) && at >= range.from && at < range.to) {
+      times.push(at);
+    }
+  }
+  return times.sort((a, b) => a - b);
 }
 
 export interface TimeRange {
@@ -51,7 +89,8 @@ export function pullRequestDayItem(
   threads: unknown,
   who: ReplyIdentity,
   range: TimeRange,
-  url: string
+  url: string,
+  commits: unknown = null
 ): PullRequestDayItem | null {
   const inRange = (at: number) =>
     Number.isFinite(at) && at >= range.from && at < range.to;
@@ -96,8 +135,9 @@ export function pullRequestDayItem(
   );
   const createdAt = Date.parse(text(pr.creationDate));
   const created = createdByMe && inRange(createdAt);
+  const commitTimes = createdByMe ? myCommitTimes(commits, who, range) : [];
 
-  if (!created && commentTimes.length === 0) {
+  if (!created && commentTimes.length === 0 && commitTimes.length === 0) {
     return null;
   }
   return {
@@ -106,9 +146,11 @@ export function pullRequestDayItem(
     url,
     repoName: pr.repository?.name ?? '',
     status: text(pr.status),
+    ownedByMe: createdByMe,
     created,
     commentTimes: commentTimes.sort((a, b) => a - b),
-    createdAt: created ? createdAt : null
+    createdAt: created ? createdAt : null,
+    commitTimes
   };
 }
 
@@ -117,7 +159,8 @@ export async function fetchPullRequestDay(
   organization: string,
   project: string,
   assignedTo: string,
-  range: TimeRange
+  range: TimeRange,
+  withCommits = false
 ): Promise<PullRequestDayItem[]> {
   const override = assignedTo.trim();
   let who: ReplyIdentity;
@@ -154,6 +197,25 @@ export async function fetchPullRequestDay(
           `${base}/repositories/${encodeURIComponent(repoId)}/pullRequests/` +
             `${String(pr.pullRequestId)}/threads?api-version=${GIT_API_VERSION}`
         );
+        const repoPath =
+          `${base}/repositories/${encodeURIComponent(repoId)}/pullRequests/` +
+          `${String(pr.pullRequestId)}`;
+        const commits =
+          withCommits &&
+          isAuthor(
+            {
+              authorId: text(pr.createdBy?.id),
+              authorName: text(pr.createdBy?.displayName),
+              authorUniqueName: text(pr.createdBy?.uniqueName),
+              content: '',
+              at: ''
+            },
+            who
+          )
+            ? await getJson(
+                `${repoPath}/commits?$top=500&api-version=${GIT_API_VERSION}`
+              )
+            : null;
         const item = pullRequestDayItem(
           pr,
           threads,
@@ -164,7 +226,8 @@ export async function fetchPullRequestDay(
             project,
             pr.repository?.name ?? '',
             pr.pullRequestId
-          )
+          ),
+          commits
         );
         if (item) {
           items.push(item);
@@ -177,6 +240,6 @@ export async function fetchPullRequestDay(
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
   const last = (item: PullRequestDayItem) =>
-    Math.max(item.createdAt ?? 0, ...item.commentTimes);
+    Math.max(item.createdAt ?? 0, ...item.commentTimes, ...item.commitTimes);
   return items.sort((a, b) => last(b) - last(a));
 }

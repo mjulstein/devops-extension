@@ -18,6 +18,9 @@ import { useQuickTasksFeed } from './useQuickTasksFeed';
 import { useReplies } from './useReplies';
 import type { Reply } from '@/devops/replies';
 import { usePullRequestDay } from './usePullRequestDay';
+import { useOwnPullRequestMode } from './useOwnPullRequestMode';
+import { pullRequestNote, pullRequestPoints } from './pullRequestPoints';
+import type { PullRequestDayItem } from '@/devops/pullRequestDay';
 import {
   HeadspaceTimeline,
   dayTotal,
@@ -27,7 +30,8 @@ import {
   DEFAULT_RULE,
   formatMinutes,
   parseRule,
-  type HeadspacePoint
+  type HeadspacePoint,
+  type OwnPullRequestMode
 } from './headspace';
 import classes from './WorkDayApp.module.css';
 
@@ -82,7 +86,12 @@ export function WorkDayApp() {
   const quick = useQuickTasksFeed(workDay.settings);
   const replies = useReplies(workDay.settings);
   const [now] = useState(() => Date.now());
-  const pullRequests = usePullRequestDay(workDay.settings, workDay.span);
+  const [mode, setMode] = useOwnPullRequestMode();
+  const pullRequests = usePullRequestDay(
+    workDay.settings,
+    workDay.span,
+    mode === 'commits'
+  );
   const rule = workDay.settings ? parseRule(workDay.settings) : DEFAULT_RULE;
 
   useEffect(() => {
@@ -104,14 +113,7 @@ export function WorkDayApp() {
       }
     }
   }
-  for (const pr of pullRequests.items) {
-    for (const at of [
-      ...pr.commentTimes,
-      ...(pr.createdAt ? [pr.createdAt] : [])
-    ]) {
-      points.push({ at, source: 'pullRequest' });
-    }
-  }
+  points.push(...pullRequestPoints(pullRequests.items, mode));
   // The heading names the joined days only as far as there was activity.
   const lastChangeDay = points.reduce<string | null>((latest, point) => {
     const day = dayKey(new Date(point.at));
@@ -262,7 +264,12 @@ export function WorkDayApp() {
       </header>
 
       {timelineDays.length > 0 && (
-        <HeadspaceTimeline days={timelineDays} rule={rule} />
+        <HeadspaceTimeline
+          days={timelineDays}
+          rule={rule}
+          mode={mode}
+          onModeChange={setMode}
+        />
       )}
 
       <main className={classes.columns}>
@@ -273,32 +280,16 @@ export function WorkDayApp() {
               rowFor(summary.id, summary.actions.join(', '))
             )}
           </div>
-          {pullRequests.items.length > 0 && (
-            <div className={classes.group}>
-              <h3 className={classes.groupTitle}>Pull requests</h3>
-              <div role="list">
-                {pullRequests.items.map((pr) => (
-                  <div key={pr.id} role="listitem" className={classes.entry}>
-                    <a href={pr.url} target="_blank" rel="noreferrer">
-                      PR {pr.id}: {pr.title}
-                    </a>
-                    <span className={classes.note}>
-                      {[
-                        pr.repoName,
-                        pr.created ? 'created' : '',
-                        pr.commentTimes.length > 0
-                          ? `commented ×${String(pr.commentTimes.length)}`
-                          : '',
-                        pr.status
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <PullRequestGroup
+            title="Your PRs"
+            items={pullRequests.items.filter((pr) => pr.ownedByMe)}
+            mode={mode}
+          />
+          <PullRequestGroup
+            title="Reviewed"
+            items={pullRequests.items.filter((pr) => !pr.ownedByMe)}
+            mode={mode}
+          />
         </section>
 
         <div className={classes.right}>
@@ -382,6 +373,35 @@ function LooseEndGroup({
     <div className={classes.group}>
       <h3 className={classes.groupTitle}>{title}</h3>
       <div role="list">{rows}</div>
+    </div>
+  );
+}
+
+function PullRequestGroup({
+  title,
+  items,
+  mode
+}: {
+  title: string;
+  items: PullRequestDayItem[];
+  mode: OwnPullRequestMode;
+}) {
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <div className={classes.group}>
+      <h3 className={classes.groupTitle}>{title}</h3>
+      <div role="list">
+        {items.map((pr) => (
+          <div key={pr.id} role="listitem" className={classes.entry}>
+            <a href={pr.url} target="_blank" rel="noreferrer">
+              PR {pr.id}: {pr.title}
+            </a>
+            <span className={classes.note}>{pullRequestNote(pr, mode)}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
