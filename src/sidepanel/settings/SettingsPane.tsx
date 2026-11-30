@@ -1,4 +1,5 @@
 import { DEFAULT_MIN_CHANGES, parseMinChanges } from '@/devops/workDay';
+import { DEFAULT_RULE, parseRule } from '@/workday/headspace';
 import type { PatRecord, Settings } from '@/types';
 import type { AdoTheme } from '@/devops/theme';
 import { useEffect, useState } from 'react';
@@ -257,6 +258,10 @@ export function SettingsPane({
       quickTaskArchiveId: settings.quickTaskArchiveId.trim(),
       staleTabDays: settings.staleTabDays.trim(),
       workDayMinChanges: settings.workDayMinChanges.trim(),
+      headspaceWindowMinutes: settings.headspaceWindowMinutes.trim(),
+      headspaceMinBlockMinutes: settings.headspaceMinBlockMinutes.trim(),
+      headspaceDayFrom: settings.headspaceDayFrom.trim(),
+      headspaceDayTo: settings.headspaceDayTo.trim(),
       bookmarkFolderName: settings.bookmarkFolderName.trim(),
       themeOverrides: settings.themeOverrides
     },
@@ -607,6 +612,94 @@ export function SettingsPane({
             />
             <span className={classes.helperText}>
               In force now: {parseMinChanges(settings.workDayMinChanges)}.
+            </span>
+          </label>
+
+          <SettingsHelp summary="About the headspace timeline">
+            <p>
+              Each activity holds half the window before it and half after.
+              Windows that touch merge into one block, and a block shorter than
+              the shortest block is widened to it. The timeline spans the hours
+              below, stretched when activity falls outside them. Leave a field
+              empty for its default.
+            </p>
+          </SettingsHelp>
+
+          <label className={classes.fieldLabel}>
+            Headspace window per activity (minutes)
+            <input
+              className={classes.textInput}
+              type="number"
+              min={1}
+              inputMode="numeric"
+              placeholder={String(DEFAULT_RULE.windowMinutes)}
+              value={settings.headspaceWindowMinutes}
+              onChange={(event) =>
+                onChange({
+                  ...settings,
+                  headspaceWindowMinutes: event.target.value
+                })
+              }
+            />
+            <span className={classes.helperText}>
+              In force now: {parseRule(settings).windowMinutes}.
+            </span>
+          </label>
+
+          <label className={classes.fieldLabel}>
+            Shortest headspace block (minutes)
+            <input
+              className={classes.textInput}
+              type="number"
+              min={0}
+              inputMode="numeric"
+              placeholder={String(DEFAULT_RULE.minBlockMinutes)}
+              value={settings.headspaceMinBlockMinutes}
+              onChange={(event) =>
+                onChange({
+                  ...settings,
+                  headspaceMinBlockMinutes: event.target.value
+                })
+              }
+            />
+            <span className={classes.helperText}>
+              In force now: {parseRule(settings).minBlockMinutes}.
+            </span>
+          </label>
+
+          <label className={classes.fieldLabel}>
+            Timeline starts at (hour)
+            <input
+              className={classes.textInput}
+              type="number"
+              min={0}
+              inputMode="numeric"
+              placeholder={String(DEFAULT_RULE.dayFrom)}
+              value={settings.headspaceDayFrom}
+              onChange={(event) =>
+                onChange({ ...settings, headspaceDayFrom: event.target.value })
+              }
+            />
+            <span className={classes.helperText}>
+              In force now: {parseRule(settings).dayFrom}.
+            </span>
+          </label>
+
+          <label className={classes.fieldLabel}>
+            Timeline ends at (hour)
+            <input
+              className={classes.textInput}
+              type="number"
+              min={1}
+              inputMode="numeric"
+              placeholder={String(DEFAULT_RULE.dayTo)}
+              value={settings.headspaceDayTo}
+              onChange={(event) =>
+                onChange({ ...settings, headspaceDayTo: event.target.value })
+              }
+            />
+            <span className={classes.helperText}>
+              In force now: {parseRule(settings).dayTo}.
             </span>
           </label>
         </div>

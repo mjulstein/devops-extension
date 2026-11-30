@@ -23,6 +23,20 @@ no working day is remembered in `chrome.storage.local` under
 
 - `WorkDayApp.tsx` + `WorkDayApp.module.css` — the page: heading, the day's
   items on the left, loose ends top right, quick tasks bottom right.
+- `headspace.ts` — the headspace rule, pure and source-blind: each point
+  holds a window (±7.5 min by default), touching windows merge into blocks,
+  a block under the minimum (30 min) is widened to it, and the blocks sum to
+  the day's headspace. Also the overlap steps behind the stacked bars and the
+  day's frame (07–19, stretched to fit). Settings → **Insights** holds all four
+  numbers.
+- `HeadspaceTimeline.tsx` + `HeadspaceTimeline.module.css` — the strip above
+  the columns: a row per day with stepped bars (overlap count, coloured by
+  source) over a band of blocks and the total at the end; a day expands into
+  a lane per source. All rows share one axis and one bar scale.
+- `usePullRequestDay.ts` — the user's PR comments and created PRs across the
+  days on screen (`FETCH_WORK_DAY_PULL_REQUESTS`, calls in
+  [`src/devops/pullRequestDay.ts`](../devops/pullRequestDay.ts)), for the
+  timeline and the **Pull requests** group under What was done.
 - `useReplies.ts` — the **Mentioned you** / **Replied to you** groups: threads
   from the last 14 days, independent of Back / Forward, read through
   `FETCH_WORK_DAY_REPLIES`. **✓ Seen** is browser-local (`workDayRepliesSeen`)

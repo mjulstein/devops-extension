@@ -5,6 +5,7 @@ import { applyTheme, loadLastKnownTheme } from '@/sidepanel/theme';
 import { WorkItemRow } from '@/sidepanel/work-items/atoms/WorkItemRow';
 import { QuickTaskList } from '@/sidepanel/work-items/atoms/QuickTaskList';
 import {
+  addDays,
   dayKey,
   dayStart,
   findLooseEnds,
@@ -16,6 +17,18 @@ import { useWorkDay } from './useWorkDay';
 import { useQuickTasksFeed } from './useQuickTasksFeed';
 import { useReplies } from './useReplies';
 import type { Reply } from '@/devops/replies';
+import { usePullRequestDay } from './usePullRequestDay';
+import {
+  HeadspaceTimeline,
+  dayTotal,
+  type TimelineDay
+} from './HeadspaceTimeline';
+import {
+  DEFAULT_RULE,
+  formatMinutes,
+  parseRule,
+  type HeadspacePoint
+} from './headspace';
 import classes from './WorkDayApp.module.css';
 
 function toWorkItem(item: ActivityItem): WorkItem {
@@ -69,6 +82,8 @@ export function WorkDayApp() {
   const quick = useQuickTasksFeed(workDay.settings);
   const replies = useReplies(workDay.settings);
   const [now] = useState(() => Date.now());
+  const pullRequests = usePullRequestDay(workDay.settings, workDay.span);
+  const rule = workDay.settings ? parseRule(workDay.settings) : DEFAULT_RULE;
 
   useEffect(() => {
     void loadLastKnownTheme().then(applyTheme);
@@ -79,10 +94,43 @@ export function WorkDayApp() {
     : [];
   // The heading names the joined days only as far as there were changes:
   // quiet days with none would only stretch it.
-  const lastChangeDay = summaries.reduce<string | null>((latest, summary) => {
-    const day = dayKey(new Date(summary.lastAt));
+  const points: HeadspacePoint[] = [];
+  if (workDay.span) {
+    const { from, to } = workDay.span;
+    for (const change of workDay.changes) {
+      const day = dayKey(new Date(change.at));
+      if (day >= from && day <= to) {
+        points.push({ at: Date.parse(change.at), source: 'workItem' });
+      }
+    }
+  }
+  for (const pr of pullRequests.items) {
+    for (const at of [
+      ...pr.commentTimes,
+      ...(pr.createdAt ? [pr.createdAt] : [])
+    ]) {
+      points.push({ at, source: 'pullRequest' });
+    }
+  }
+  // The heading names the joined days only as far as there was activity.
+  const lastChangeDay = points.reduce<string | null>((latest, point) => {
+    const day = dayKey(new Date(point.at));
     return latest === null || day > latest ? day : latest;
   }, null);
+  // One timeline row per day: the working day always, joined days with activity.
+  const timelineDays: TimelineDay[] = [];
+  if (workDay.span) {
+    for (let d = workDay.span.from; d <= workDay.span.to; d = addDays(d, 1)) {
+      const dayPoints = points.filter((p) => dayKey(new Date(p.at)) === d);
+      if (d === workDay.span.from || dayPoints.length > 0) {
+        timelineDays.push({ key: d, label: formatDay(d), points: dayPoints });
+      }
+    }
+  }
+  const headspace = timelineDays.reduce(
+    (sum, day) => sum + dayTotal(day.points, rule),
+    0
+  );
   const changeCount = summaries.reduce((sum, s) => sum + s.changeCount, 0);
   const looseEnds = findLooseEnds(
     summaries,
@@ -178,7 +226,9 @@ export function WorkDayApp() {
               </h1>
               <p className={classes.context}>
                 {plural(changeCount, 'change', 'changes')} across{' '}
-                {plural(summaries.length, 'item', 'items')} by {subject} · a
+                {plural(summaries.length, 'item', 'items')} by {subject} ·{' '}
+                {formatMinutes(headspace)} of headspace
+                {pullRequests.isLoading && ' (reading pull requests…)'} · a
                 working day has at least {workDay.minChanges} changes
               </p>
             </>
@@ -198,6 +248,9 @@ export function WorkDayApp() {
             </h1>
           )}
           {workDay.error && <p className={classes.error}>{workDay.error}</p>}
+          {pullRequests.error && (
+            <p className={classes.error}>{pullRequests.error}</p>
+          )}
         </div>
         <Button
           onClick={workDay.forward}
@@ -208,6 +261,10 @@ export function WorkDayApp() {
         </Button>
       </header>
 
+      {timelineDays.length > 0 && (
+        <HeadspaceTimeline days={timelineDays} rule={rule} />
+      )}
+
       <main className={classes.columns}>
         <section className={classes.column} aria-label="What was done">
           <h2 className={classes.sectionTitle}>What was done</h2>
@@ -216,6 +273,32 @@ export function WorkDayApp() {
               rowFor(summary.id, summary.actions.join(', '))
             )}
           </div>
+          {pullRequests.items.length > 0 && (
+            <div className={classes.group}>
+              <h3 className={classes.groupTitle}>Pull requests</h3>
+              <div role="list">
+                {pullRequests.items.map((pr) => (
+                  <div key={pr.id} role="listitem" className={classes.entry}>
+                    <a href={pr.url} target="_blank" rel="noreferrer">
+                      PR {pr.id}: {pr.title}
+                    </a>
+                    <span className={classes.note}>
+                      {[
+                        pr.repoName,
+                        pr.created ? 'created' : '',
+                        pr.commentTimes.length > 0
+                          ? `commented ×${String(pr.commentTimes.length)}`
+                          : '',
+                        pr.status
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         <div className={classes.right}>

@@ -10,5 +10,9 @@ export const defaultSettings: Settings = {
   staleTabDays: '',
   bookmarkFolderName: '',
   workDayMinChanges: '',
+  headspaceWindowMinutes: '',
+  headspaceMinBlockMinutes: '',
+  headspaceDayFrom: '',
+  headspaceDayTo: '',
   themeOverrides: { light: {}, dark: {} }
 };

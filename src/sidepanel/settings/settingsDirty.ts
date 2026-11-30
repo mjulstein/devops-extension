@@ -31,7 +31,13 @@ const FIELDS_BY_TAB: Record<SavableSettingsTab, (keyof Settings)[]> = {
   quick: ['quickTaskParentId', 'quickTaskArchiveId'],
   favorites: ['bookmarkFolderName'],
   theme: ['themeOverrides'],
-  insights: ['workDayMinChanges'],
+  insights: [
+    'workDayMinChanges',
+    'headspaceWindowMinutes',
+    'headspaceMinBlockMinutes',
+    'headspaceDayFrom',
+    'headspaceDayTo'
+  ],
   maintenance: ['staleTabDays']
 };
 

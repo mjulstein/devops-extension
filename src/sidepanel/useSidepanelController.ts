@@ -2328,6 +2328,10 @@ function getTrimmedSettingsFromState(settings: Settings): Settings {
     quickTaskArchiveId: settings.quickTaskArchiveId.trim(),
     staleTabDays: settings.staleTabDays.trim(),
     workDayMinChanges: settings.workDayMinChanges.trim(),
+    headspaceWindowMinutes: settings.headspaceWindowMinutes.trim(),
+    headspaceMinBlockMinutes: settings.headspaceMinBlockMinutes.trim(),
+    headspaceDayFrom: settings.headspaceDayFrom.trim(),
+    headspaceDayTo: settings.headspaceDayTo.trim(),
     bookmarkFolderName: settings.bookmarkFolderName.trim(),
     // Not text, so there is nothing to trim — carried through as it is, or
     // saving would wipe every colour the user set.

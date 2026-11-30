@@ -29,6 +29,10 @@ describe('fetchWorkItems.test.ts', () => {
         quickTaskArchiveId: '',
         staleTabDays: '',
         workDayMinChanges: '',
+        headspaceWindowMinutes: '',
+        headspaceMinBlockMinutes: '',
+        headspaceDayFrom: '',
+        headspaceDayTo: '',
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },
@@ -78,6 +82,10 @@ describe('fetchWorkItems.test.ts', () => {
           quickTaskArchiveId: '',
           staleTabDays: '',
           workDayMinChanges: '',
+          headspaceWindowMinutes: '',
+          headspaceMinBlockMinutes: '',
+          headspaceDayFrom: '',
+          headspaceDayTo: '',
           bookmarkFolderName: '',
           themeOverrides: { light: {}, dark: {} }
         },
@@ -106,6 +114,10 @@ describe('fetchWorkItems.test.ts', () => {
         quickTaskArchiveId: '',
         staleTabDays: '',
         workDayMinChanges: '',
+        headspaceWindowMinutes: '',
+        headspaceMinBlockMinutes: '',
+        headspaceDayFrom: '',
+        headspaceDayTo: '',
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },

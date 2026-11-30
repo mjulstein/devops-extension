@@ -1,0 +1,111 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 16px 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.swatch {
+  display: inline-block;
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+}
+
+.workItemSwatch {
+  background: var(--color-accent);
+}
+
+.pullRequestSwatch {
+  background: var(--color-success);
+}
+
+.bandSwatch {
+  block-size: 3px;
+  background: var(--color-text-secondary);
+}
+
+/* Label | chart | total, shared by the axis and every row so they line up. */
+.axisRow,
+.row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 90px;
+  align-items: center;
+  gap: 8px;
+}
+
+.axis {
+  display: flex;
+  font-size: 10px;
+  color: var(--color-text-subtle);
+}
+
+.tick {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.day + .day {
+  margin-block-start: 2px;
+}
+
+.dayLabel {
+  justify-self: start;
+  font-size: 12px;
+}
+
+.laneLabel {
+  padding-inline-start: 20px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.chart {
+  inline-size: 100%;
+  block-size: 46px;
+  background: var(--color-surface-sunken);
+  border-radius: 3px;
+}
+
+.subChart {
+  block-size: 30px;
+}
+
+.gridLine {
+  stroke: var(--color-border-subtle);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.workItem {
+  fill: var(--color-accent);
+}
+
+.pullRequest {
+  fill: var(--color-success);
+}
+
+.band {
+  fill: var(--color-text-secondary);
+}
+
+.total {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}

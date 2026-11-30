@@ -33,6 +33,15 @@ export interface Settings {
    */
   workDayMinChanges: string;
   /**
+   * The headspace timeline's rule, as text so a cleared field asks for the
+   * default: the window each activity holds (minutes), the shortest block
+   * (minutes), and the hours the day's frame spans.
+   */
+  headspaceWindowMinutes: string;
+  headspaceMinBlockMinutes: string;
+  headspaceDayFrom: string;
+  headspaceDayTo: string;
+  /**
    * Colour tokens overridden per theme, keyed by custom-property name without
    * the leading dashes. Absent tokens fall through to the defaults in
    * `src/theme.css`, so this holds only what the user actually changed rather

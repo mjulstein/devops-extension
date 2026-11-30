@@ -125,7 +125,11 @@ handovers), and your quick tasks. **← Back** and **Forward →** step between
 working days. Above the loose ends, threads from the last 14 days that wait on
 you: unanswered @mentions (highlighted, first) and work item or pull request
 discussions where someone wrote after you. **✓ Seen** hides one until it moves
-again.
+again. A **headspace timeline** across the top turns every activity (work item
+changes, PR comments, PRs created) into ±7.5 minutes of attention, merged into
+blocks of at least 30 minutes, and shows a row per day with the total; stacked
+bars show how much went on at once, and a day expands into a lane per source.
+The numbers are on Settings → **Insights**.
 
 Every page's title carries the short git sha the build came from — the popped
 out panel, the bookmark manager and the settings window all show it in their

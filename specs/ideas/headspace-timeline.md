@@ -77,6 +77,12 @@ hours (7, 19). Empty or unusable values fall back to the defaults.
 - Whether the PR candidate read stays affordable when stepping weeks back.
 - Whether the cost numbers match how the days felt; adjust the defaults after use.
 
+## Status
+
+First iteration implemented on the dashboard (see [`src/workday`](../../src/workday/README.md)):
+work item changes and PR activity, collapsed and expanded rows, the heading total, the
+Pull requests group and the four settings. Not yet compared against real days.
+
 ## Promotion criteria
 
 Promote once the totals have been compared against a few remembered days.

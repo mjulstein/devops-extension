@@ -47,6 +47,7 @@ import {
 import { getWorkItemDetails } from './devops/workItemDetails';
 import { fetchInProgressByMe } from './devops/inProgressByMeApi';
 import { fetchReplies } from './devops/repliesApi';
+import { fetchPullRequestDay } from './devops/pullRequestDay';
 import { fetchWindowActivity } from './devops/workDayApi';
 import {
   carryPathAcrossEnvironments,
@@ -990,6 +991,10 @@ type RuntimeMessage =
       payload: { settings: Settings; from: string; to: string };
     }
   | {
+      type: 'FETCH_WORK_DAY_PULL_REQUESTS';
+      payload: { settings: Settings; from: number; to: number };
+    }
+  | {
       type: 'FETCH_WORK_DAY_REPLIES';
       payload: { settings: Settings };
     }
@@ -1348,6 +1353,24 @@ chrome.runtime.onMessage.addListener(
       resolveWorkItemsContext(settings)
         .then((context) =>
           fetchWindowActivity(
+            context.organization,
+            context.project,
+            settings.assignedTo,
+            { from, to }
+          )
+        )
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'FETCH_WORK_DAY_PULL_REQUESTS') {
+      const { settings, from, to } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          fetchPullRequestDay(
             context.organization,
             context.project,
             settings.assignedTo,

@@ -13,6 +13,10 @@ const SAVED: Settings = {
   quickTaskArchiveId: '9100',
   staleTabDays: '',
   workDayMinChanges: '',
+  headspaceWindowMinutes: '',
+  headspaceMinBlockMinutes: '',
+  headspaceDayFrom: '',
+  headspaceDayTo: '',
   bookmarkFolderName: 'my-favorites',
   themeOverrides: { light: {}, dark: {} }
 };
