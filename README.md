@@ -280,7 +280,8 @@ npm test
     lived with; Settings →
     **Tools** shows which keys the browser actually bound to it, and browsers
     silently leave the suggested combination unbound when it clashes with one of
-    their own — assign your own at `edge://extensions/shortcuts` if it is blank. Name a
+    their own — assign your own on the browser's shortcuts page (`edge://extensions/shortcuts`
+    in Edge, `chrome://extensions/shortcuts` in Chrome; the panel links the right one) if it is blank. Name a
     bookmarks folder on Settings → **Favorites** and the list is kept in step
     with that folder in both directions, so favorites also appear in
     address-bar autocomplete and travel between machines over the browser's own

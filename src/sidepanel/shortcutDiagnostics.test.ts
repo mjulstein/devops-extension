@@ -7,7 +7,10 @@ import {
 
 describe('diagnoseShortcut', () => {
   it('reports the keys the browser actually bound', () => {
-    const result = diagnoseShortcut({ shortcut: 'Ctrl+Period' });
+    const result = diagnoseShortcut(
+      { shortcut: 'Ctrl+Period' },
+      'edge://extensions/shortcuts'
+    );
 
     expect(result.isBound).toBe(true);
     expect(result.text).toContain('Ctrl+Period');
@@ -15,7 +18,10 @@ describe('diagnoseShortcut', () => {
   });
 
   it('calls out an empty binding, which is the silent failure', () => {
-    const result = diagnoseShortcut({ shortcut: '' });
+    const result = diagnoseShortcut(
+      { shortcut: '' },
+      'edge://extensions/shortcuts'
+    );
 
     expect(result.isBound).toBe(false);
     expect(result.text).toContain('clashes');

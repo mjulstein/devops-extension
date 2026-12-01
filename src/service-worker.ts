@@ -12,6 +12,7 @@ import {
   type ShortcutRun
 } from './sidepanel/shortcutDiagnostics';
 import { isAzureDevOpsUrl } from './sidepanel/tabMessaging/isAzureDevOpsUrl';
+import { browserPage } from './sidepanel/browserPages';
 import {
   loadQuickTaskLinks,
   loadStarredPages
@@ -94,7 +95,7 @@ import { requestBookmarkEdit } from './bookmarks/editRequest';
 // minting regardless of which realm issued the call.
 startBearerObserver();
 
-// Ctrl+Period (user-configurable in chrome://extensions/shortcuts): open the
+// Ctrl+Period (user-configurable on the browser's extensions/shortcuts page): open the
 // side panel and put the cursor in the starred-pages search. Opening the panel
 // from a command handler is allowed because the command counts as a user
 // gesture.
@@ -119,7 +120,7 @@ void chrome.commands?.getAll().then((commands) => {
     } else {
       console.warn(
         `[commands] "${command.name}" has NO shortcut — it probably clashes with a ` +
-          'browser shortcut. Assign one at chrome://extensions/shortcuts.'
+          `browser shortcut. Assign one at ${browserPage('extensions/shortcuts')}.`
       );
     }
   }
