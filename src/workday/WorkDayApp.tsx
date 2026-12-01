@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { WorkItem } from '@/types';
 import { Button } from '@/sidepanel/atoms/Button';
 import { applyTheme, loadLastKnownTheme } from '@/sidepanel/theme';
@@ -22,6 +22,7 @@ import { useOwnPullRequestMode } from './useOwnPullRequestMode';
 import { useMeetings } from './useMeetings';
 import { MeetingForm, type MeetingDraft } from './MeetingForm';
 import { calendarDateOf, clockOf, meetingsOnDay } from './meetings';
+import { parseIcs } from './icsImport';
 import {
   colorFor,
   DEFAULT_TIME_BOX_PREFIXES,
@@ -121,6 +122,8 @@ export function WorkDayApp() {
   const quick = useQuickTasksFeed(workDay.settings);
   const meetings = useMeetings(workDay.settings);
   const [draft, setDraft] = useState<MeetingDraft | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const replies = useReplies(workDay.settings);
   const [now] = useState(() => Date.now());
   const [mode, setMode] = useOwnPullRequestMode();
@@ -199,6 +202,27 @@ export function WorkDayApp() {
   );
 
   const canStoreMeetings = quick.parentId !== null;
+  const importFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+    const imported = parseIcs(await file.text());
+    if (!imported) {
+      setImportError(`No timed meeting found in ${file.name}.`);
+      return;
+    }
+    setImportError(null);
+    const { schedule } = imported;
+    setDraft({
+      prefix: newPrefix,
+      name: imported.name,
+      schedule,
+      date: schedule.kind === 'once' ? schedule.date : schedule.from,
+      joinUrl: imported.joinUrl
+    });
+  };
+  const hasFiles = (event: DragEvent) =>
+    event.dataTransfer.types.includes('Files');
   const afterMeetingChange = (ok: boolean) => {
     if (ok) {
       setDraft(null);
@@ -275,7 +299,20 @@ export function WorkDayApp() {
   );
 
   return (
-    <div className={classes.wrap}>
+    <div
+      className={classes.wrap}
+      onDragOver={(event) => {
+        if (canStoreMeetings && hasFiles(event)) {
+          event.preventDefault();
+        }
+      }}
+      onDrop={(event) => {
+        if (canStoreMeetings && hasFiles(event)) {
+          event.preventDefault();
+          void importFile(event.dataTransfer.files[0]);
+        }
+      }}
+    >
       <header className={classes.header}>
         <Button
           onClick={workDay.back}
@@ -348,6 +385,7 @@ export function WorkDayApp() {
               meeting: occurrence.meeting,
               prefix: occurrence.meeting.prefix,
               name: occurrence.meeting.name,
+              joinUrl: occurrence.meeting.joinUrl,
               schedule: occurrence.meeting.schedule,
               date: occurrence.date
             });
@@ -358,7 +396,8 @@ export function WorkDayApp() {
         {canStoreMeetings ? (
           <>
             <span className={classes.note}>
-              Drag across a day to draw a time box; click one to edit it.
+              Drag across a day to draw a time box, or drop a meeting’s .ics
+              file; click one to edit it.
             </span>
             {workDay.day && !draft && (
               <Button
@@ -372,6 +411,28 @@ export function WorkDayApp() {
                 + Time box
               </Button>
             )}
+            {!draft && (
+              <Button
+                onClick={() => {
+                  fileInputRef.current?.click();
+                }}
+                description="Fill in a time box from a meeting's calendar file (.ics); dropping one on the page does the same"
+              >
+                Import .ics
+              </Button>
+            )}
+            <input
+              ref={fileInputRef}
+              className={classes.hidden}
+              type="file"
+              accept=".ics,text/calendar"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                void importFile(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
           </>
         ) : (
           <span className={classes.note}>
@@ -388,6 +449,7 @@ export function WorkDayApp() {
             a time line that could not be read.
           </span>
         )}
+        {importError && <span className={classes.error}>{importError}</span>}
         {meetings.error && (
           <span className={classes.error}>{meetings.error}</span>
         )}
@@ -400,7 +462,7 @@ export function WorkDayApp() {
           isBusy={meetings.isBusy}
           onCreate={(prefix, name, schedule) => {
             void meetings
-              .create(prefix, name, schedule)
+              .create(prefix, name, schedule, draft.joinUrl ?? null)
               .then(afterMeetingChange);
           }}
           onSave={(meeting, prefix, name, schedule) => {

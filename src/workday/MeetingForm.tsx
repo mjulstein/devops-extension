@@ -18,6 +18,8 @@ export interface MeetingDraft {
   meeting?: Meeting;
   prefix: string;
   name: string;
+  /** A Teams join link, from the task or an imported invite. */
+  joinUrl?: string | null;
   schedule: MeetingSchedule;
   /** The calendar date that was drawn on or clicked, for Skip. */
   date: string;
@@ -257,6 +259,16 @@ export function MeetingForm({
             description="This occurrence did not happen; the others still count"
           >
             Skip {draft.date}
+          </Button>
+        )}
+        {draft.joinUrl && (
+          <Button
+            onClick={() => {
+              window.open(draft.joinUrl ?? '', '_blank', 'noopener');
+            }}
+            description="Open the meeting in Teams"
+          >
+            Join
           </Button>
         )}
         <Button

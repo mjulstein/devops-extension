@@ -8,6 +8,8 @@ import type { MeetingTask } from '@/devops/meetingTasks';
 import {
   addTimeLine,
   formatMeetingLine,
+  joinBlock,
+  joinUrlIn,
   MEETING_TAG,
   parseTimeLines,
   removeTimeLine,
@@ -74,6 +76,7 @@ export function useMeetings(settings: Settings | null) {
       unreadable += 1;
     }
     const { prefix, name } = splitTitle(task.title);
+    const joinUrl = joinUrlIn(task.description);
     for (const line of lines) {
       meetings.push({
         id: task.id,
@@ -84,7 +87,8 @@ export function useMeetings(settings: Settings | null) {
         raw: line.raw,
         label: line.label,
         note: line.note,
-        lineCount: lines.length
+        lineCount: lines.length,
+        joinUrl
       });
     }
   }
@@ -123,17 +127,21 @@ export function useMeetings(settings: Settings | null) {
     unreadable,
     error,
     isBusy,
-    create: (prefix: string, name: string, schedule: MeetingSchedule) =>
+    create: (
+      prefix: string,
+      name: string,
+      schedule: MeetingSchedule,
+      joinUrl: string | null = null
+    ) =>
       run(() =>
         send('CREATE_QUICK_TASK', {
           settings,
           pageTitle: '',
           pageUrl: '',
           title: titleOf(prefix, name),
-          description: addTimeLine(
-            '',
-            formatMeetingLine(schedule, prefix || 'Meeting')
-          ),
+          description:
+            addTimeLine('', formatMeetingLine(schedule, prefix || 'Meeting')) +
+            (joinUrl ? joinBlock(joinUrl) : ''),
           tags: MEETING_TAG
         })
       ),

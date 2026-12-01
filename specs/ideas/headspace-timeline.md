@@ -87,6 +87,12 @@ tenant consent, nothing to sign in to.
   `Meeting` by default, each with a colour square (empty = the default colour) that marks
   its boxes on the timeline; prefixes found in time-box titles but not listed are offered
   as suggestions. The form picks the type for a new box.
+- **Import** a meeting's calendar file (`.ics`) by dropping it on the dashboard or with
+  **Import .ics**: the form opens filled in (subject, time, a daily/weekly/fortnightly
+  repeat with end and cancelled dates, else a one-off) and nothing is written until
+  **Create**. Times in UTC are converted; a named zone is taken as local, so a meeting
+  booked in another zone comes out wrong. The Teams join link is kept as a description
+  block, and the form shows **Join** for any box that has one.
 - **Several sessions per task**: a task may carry several time lines, each its own box.
   Any label works (`Review: 2026-12-01 10:45–11:05`), and a one-off line may end in
   `· <note>`, kept on save. Remove on such a task removes only that line.

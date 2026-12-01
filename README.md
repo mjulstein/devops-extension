@@ -139,6 +139,9 @@ repeat (daily, weekly, every two weeks), counts for exactly its length, and
 still counts once archived. Its title prefix (`Meeting: …`) is its type, and
 each prefix listed on Settings → **Insights** can have its own colour on the
 timeline; prefixes already used in your titles are offered there to add.
+Dropping a meeting's calendar file (`.ics`) on the dashboard, or **Import .ics**,
+fills the form in with its subject, time, repeat and Teams join link; nothing is
+written until **Create**, and a box with a join link gets a **Join** button.
 **Open in Teams** fills in Teams' own new-meeting form with its name and time.
 The numbers are on Settings → **Insights** too.
 

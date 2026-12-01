@@ -1,5 +1,7 @@
 import {
   addTimeLine,
+  joinBlock,
+  joinUrlIn,
   formatMeetingLine,
   meetingsOnDay,
   occursOn,
@@ -126,7 +128,8 @@ describe('meetingsOnDay', () => {
     raw: '',
     label: 'Meeting',
     note: '',
-    lineCount: 1
+    lineCount: 1,
+    joinUrl: null
   });
 
   it('drops repeating occurrences on a day with no other activity', () => {
@@ -164,5 +167,14 @@ describe('teamsMeetingUrl', () => {
     );
     expect(url.searchParams.get('subject')).toBe('Sync');
     expect(url.searchParams.get('endTime')).toBe('1970-01-01T01:00:00.000Z');
+  });
+});
+
+describe('join link', () => {
+  it('round-trips through a description block', () => {
+    const url =
+      'https://teams.microsoft.com/l/meetup-join/19%3am_1%40thread.v2/0?context=%7b%7d&x=1';
+    expect(joinUrlIn(`<div>a</div>${joinBlock(url)}`)).toBe(url);
+    expect(joinUrlIn('<div>none</div>')).toBeNull();
   });
 });

@@ -66,6 +66,8 @@ export interface Meeting {
   note: string;
   /** How many session lines the task holds. */
   lineCount: number;
+  /** The task's Teams join link, if it has one. */
+  joinUrl: string | null;
 }
 
 const LABEL = '([^:<>]{1,40}?)';
@@ -219,6 +221,19 @@ function escapeHtml(value: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+export const JOIN_URL =
+  /https:\/\/teams\.microsoft\.com\/l\/meetup-join\/[^\s"<>\\]+/;
+
+/** The first Teams join link in a text or description. */
+export function joinUrlIn(text: string): string | null {
+  return JOIN_URL.exec(text)?.[0].replace(/&amp;/g, '&') ?? null;
+}
+
+/** A description block linking to a meeting's join page. */
+export function joinBlock(url: string): string {
+  return `<div><a href="${escapeHtml(url).replace(/"/g, '&quot;')}">Join meeting</a></div>`;
 }
 
 /** The description with one more session line at the end. */

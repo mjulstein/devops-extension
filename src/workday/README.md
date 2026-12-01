@@ -54,6 +54,12 @@ no working day is remembered in `chrome.storage.local` under
   Every 2 weeks), which occurrences count on a day (a repeating one only on a
   day with other activity, never on a skipped date), and the Teams new-meeting
   link. A meeting counts for exactly its length, merged with what it touches.
+- `icsImport.ts` — a meeting read from an `.ics` file, pure: subject, start
+  and end (UTC converted to local, a named zone taken as local), a daily,
+  weekly or fortnightly repeat with its end and cancelled dates (anything
+  else comes in as a one-off), and the Teams join link. Dropping a file on
+  the dashboard or **Import .ics** opens the form filled in; **Create**
+  writes it, with the join link as a description block.
 - `timeBoxPrefixes.ts` — a time box's type is its title prefix (before the
   first colon); the `timeBoxPrefixes` setting gives each a colour, and
   prefixes used in titles but not listed are suggested.
@@ -65,7 +71,8 @@ no working day is remembered in `chrome.storage.local` under
 - `MeetingForm.tsx` + `MeetingForm.module.css` — the form a drawn or clicked
   time box opens: type, name, date, start, end, repeat, until; Create or
   Save, Skip this day, Remove (the line, or the task when it is its only one),
-  and **Open in Teams**, which only opens Teams' own form.
+  **Join** when the task or invite has a Teams join link, and **Open in
+  Teams**, which only opens Teams' own form.
 - `useOwnPullRequestMode.ts` — the timeline's *opened + comments / commits*
   switch, remembered browser-locally (`workDayOwnPullRequestMode`).
 - `useReplies.ts` — the **Mentioned you** / **Replied to you** groups: threads
