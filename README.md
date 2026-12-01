@@ -116,7 +116,8 @@ meant to be parked down the side of a screen; there is only ever one of it, and
 it closes when you close it.
 
 Typing **!** alone in the favorites search opens the **last working day**
-dashboard in a window of its own: the last day with at least N of your own
+dashboard in a window of its own. It opens on today, so far; **← Back** goes to
+your last working day: the last day with at least N of your own
 work-item changes (Settings → **Insights**, default 3), so weekends and
 vacations are skipped. A few changes on the days after it, such as a weekend,
 are joined to that day's screen. It lists what you did to each item, what the day left

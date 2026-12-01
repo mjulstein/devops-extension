@@ -33,7 +33,9 @@ answers it in one look, and starts an **Insights** role for the extension.
 
 ## Search
 
-- Start at yesterday and walk back one day at a time, within a **15-day window**.
+- Open on **today** (its activity so far, fetched fresh, never recorded as empty);
+  Back goes to the last working day, Forward from it returns to today.
+- Search from yesterday and walk back one day at a time, within a **15-day window**.
 - If the window holds no working day, the heading says so (*No working day with ≥ N
   changes in the last 15 days*); Back searches the next 15 days.
 - A window searched and found empty is recorded in `chrome.storage.local`, keyed on

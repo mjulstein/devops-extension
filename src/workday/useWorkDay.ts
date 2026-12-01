@@ -61,6 +61,8 @@ export interface WorkDayState {
   minChanges: number;
   /** The day on screen, or null while none is found. */
   day: string | null;
+  /** True when the day on screen is today, which is still changing. */
+  isToday: boolean;
   /** That day plus the quiet days joined to it. */
   span: DayRange | null;
   /** Every change loaded so far, across windows. */
@@ -92,13 +94,19 @@ export function useWorkDay(): WorkDayState {
   const busyRef = useRef(false);
   // Fixed for the page's life: a window left open past midnight keeps the
   // day it was opened on rather than shifting under the user.
-  const [yesterday] = useState(() => addDays(dayKey(new Date()), -1));
+  const [today] = useState(() => dayKey(new Date()));
+  const yesterday = addDays(today, -1);
 
   const minChanges = parseMinChanges(settings?.workDayMinChanges ?? '');
 
   /** Searches one window ending at `end`, and lands on its newest working day. */
   const searchFrom = useCallback(
-    async (current: Settings, end: string, loaded: ActivityChange[]) => {
+    async (
+      current: Settings,
+      end: string,
+      loaded: ActivityChange[],
+      land = true
+    ) => {
       if (busyRef.current) {
         return;
       }
@@ -129,16 +137,19 @@ export function useWorkDay(): WorkDayState {
         setSearchedFrom(range.from);
 
         const found = workingDays(result.changes, range, n);
-        if (found.length > 0) {
+        if (!land) {
+          // Searched ahead of Back; today stays on screen.
+          setEmptyWindow(found.length > 0 ? null : range);
+        } else if (found.length > 0) {
           setDay(found[0]);
           setEmptyWindow(null);
         } else {
           setDay(null);
           setEmptyWindow(range);
-          // Only a resolved identity makes "nothing" trustworthy enough to keep.
-          if (result.identity !== '') {
-            await saveEmptyRanges(key, recordEmpty(empty, range));
-          }
+        }
+        // Only a resolved identity makes "nothing" trustworthy enough to keep.
+        if (found.length === 0 && result.identity !== '') {
+          await saveEmptyRanges(key, recordEmpty(empty, range));
         }
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : String(caught));
@@ -150,12 +161,32 @@ export function useWorkDay(): WorkDayState {
     []
   );
 
+  // Opens on today, never recorded as empty since it is still changing; the
+  // search for the last working day runs behind it, ready for Back.
   useEffect(() => {
-    void loadSettings().then((loaded) => {
+    void loadSettings().then(async (loaded) => {
       setSettings(loaded);
-      void searchFrom(loaded, yesterday, []);
+      setDay(today);
+      setIsLoading(true);
+      let todayChanges: ActivityChange[] = [];
+      try {
+        const response = await fetchWindow(loaded, { from: today, to: today });
+        if (response.ok) {
+          setIdentity(response.result.identity);
+          todayChanges = response.result.changes;
+          setChanges(todayChanges);
+          setItems(new Map(response.result.items.map((i) => [i.id, i])));
+        } else {
+          setError(response.error);
+        }
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : String(caught));
+      } finally {
+        setIsLoading(false);
+      }
+      void searchFrom(loaded, yesterday, todayChanges, false);
     });
-  }, [searchFrom, yesterday]);
+  }, [searchFrom, today, yesterday]);
 
   const loadedDays = useMemo(
     () =>
@@ -181,13 +212,28 @@ export function useWorkDay(): WorkDayState {
       setEmptyWindow(null);
       return;
     }
+    if (day === today && emptyWindow) {
+      setDay(null);
+      return;
+    }
     void searchFrom(settings, addDays(searchedFrom, -1), changes);
-  }, [settings, searchedFrom, loadedDays, day, changes, searchFrom]);
+  }, [
+    settings,
+    searchedFrom,
+    loadedDays,
+    day,
+    today,
+    emptyWindow,
+    changes,
+    searchFrom
+  ]);
 
-  const newer =
-    day === null
-      ? loadedDays[loadedDays.length - 1]
-      : [...loadedDays].reverse().find((d) => d > day);
+  const isToday = day === today;
+  const newer = isToday
+    ? undefined
+    : ((day === null
+        ? loadedDays[loadedDays.length - 1]
+        : [...loadedDays].reverse().find((d) => d > day)) ?? today);
 
   const forward = useCallback(() => {
     if (newer) {
@@ -201,7 +247,12 @@ export function useWorkDay(): WorkDayState {
     identity,
     minChanges,
     day,
-    span: day ? spanOf(day, loadedDays, yesterday) : null,
+    isToday,
+    span: isToday
+      ? { from: today, to: today }
+      : day
+        ? spanOf(day, loadedDays, yesterday)
+        : null,
     changes,
     items,
     searchedFrom,

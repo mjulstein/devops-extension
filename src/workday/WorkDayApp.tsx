@@ -317,7 +317,11 @@ export function WorkDayApp() {
         <Button
           onClick={workDay.back}
           disabled={workDay.isLoading}
-          description="The working day before this one"
+          description={
+            workDay.isToday
+              ? 'Your last working day'
+              : 'The working day before this one'
+          }
         >
           ← Back
         </Button>
@@ -325,9 +329,11 @@ export function WorkDayApp() {
           {workDay.day ? (
             <>
               <h1 className={classes.title}>
-                {lastChangeDay && lastChangeDay !== workDay.day
-                  ? `${formatDay(workDay.day)} – ${formatDay(lastChangeDay)}`
-                  : formatDay(workDay.day)}
+                {workDay.isToday
+                  ? `Today, ${formatDay(workDay.day)}`
+                  : lastChangeDay && lastChangeDay !== workDay.day
+                    ? `${formatDay(workDay.day)} – ${formatDay(lastChangeDay)}`
+                    : formatDay(workDay.day)}
               </h1>
               <p className={classes.context}>
                 {plural(changeCount, 'change', 'changes')} across{' '}

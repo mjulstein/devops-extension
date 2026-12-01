@@ -9,9 +9,11 @@ A **working day** is a local-time day with at least N of your own work-item
 changes (Settings → **Insights**, default 3), so weekends, vacations and the
 odd stray comment fall away by themselves. A day runs from 06:00 to 06:00, so
 work after midnight counts with the evening before (`DAY_START_HOUR` in
-`src/devops/workDay.ts`). The search starts at yesterday and
-covers 15 days; **← Back** and **Forward →** step between working days, and
-Back past the last one searches the 15 days before. A working day takes the
+`src/devops/workDay.ts`). The dashboard opens on **today**, fetched fresh
+and never recorded as empty since it is still changing; meanwhile the search
+for the last working day starts at yesterday and covers 15 days. **← Back**
+and **Forward →** step between today and the working days, and Back past the
+last one searches the 15 days before. A working day takes the
 quiet days after it along, up to the next working day or yesterday, so a few
 changes on a weekend show with the Friday before; the heading names the range
 only as far as there were changes. Quiet days inside a stretch already
