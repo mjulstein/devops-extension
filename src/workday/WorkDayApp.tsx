@@ -19,6 +19,10 @@ import { useReplies } from './useReplies';
 import type { Reply } from '@/devops/replies';
 import { usePullRequestDay } from './usePullRequestDay';
 import { useOwnPullRequestMode } from './useOwnPullRequestMode';
+import { useMeetings } from './useMeetings';
+import { MeetingForm, type MeetingDraft } from './MeetingForm';
+import { calendarDateOf, clockOf, meetingsOnDay } from './meetings';
+import type { Interval } from './headspace';
 import { pullRequestNote, pullRequestPoints } from './pullRequestPoints';
 import type { PullRequestDayItem } from '@/devops/pullRequestDay';
 import {
@@ -69,6 +73,31 @@ function timeAgo(iso: string, now: number): string {
     : `${String(Math.round(hours / 24))} days ago`;
 }
 
+/** A fresh one-off meeting over an interval, for the form. */
+function draftFor(interval: Interval): MeetingDraft {
+  const date = calendarDateOf(interval.start);
+  return {
+    name: '',
+    schedule: {
+      kind: 'once',
+      date,
+      start: clockOf(interval.start),
+      end: clockOf(interval.end)
+    },
+    date
+  };
+}
+
+/** An hour at the start of core hours on a day, for + Meeting. */
+function defaultMeeting(day: string, rule: { coreFrom: number }): Interval {
+  const start = dayStart(day);
+  start.setHours(
+    Math.floor(rule.coreFrom),
+    Math.round((rule.coreFrom % 1) * 60)
+  );
+  return { start: start.getTime(), end: start.getTime() + 3_600_000 };
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${String(count)} ${count === 1 ? one : many}`;
 }
@@ -84,6 +113,8 @@ function plural(count: number, one: string, many: string): string {
 export function WorkDayApp() {
   const workDay = useWorkDay();
   const quick = useQuickTasksFeed(workDay.settings);
+  const meetings = useMeetings(workDay.settings);
+  const [draft, setDraft] = useState<MeetingDraft | null>(null);
   const replies = useReplies(workDay.settings);
   const [now] = useState(() => Date.now());
   const [mode, setMode] = useOwnPullRequestMode();
@@ -124,13 +155,27 @@ export function WorkDayApp() {
   if (workDay.span) {
     for (let d = workDay.span.from; d <= workDay.span.to; d = addDays(d, 1)) {
       const dayPoints = points.filter((p) => dayKey(new Date(p.at)) === d);
-      if (d === workDay.span.from || dayPoints.length > 0) {
-        timelineDays.push({ key: d, label: formatDay(d), points: dayPoints });
+      const dayMeetings = meetingsOnDay(
+        meetings.meetings,
+        d,
+        dayPoints.length > 0
+      );
+      if (
+        d === workDay.span.from ||
+        dayPoints.length > 0 ||
+        dayMeetings.length > 0
+      ) {
+        timelineDays.push({
+          key: d,
+          label: formatDay(d),
+          points: dayPoints,
+          meetings: dayMeetings
+        });
       }
     }
   }
   const headspace = timelineDays.reduce(
-    (sum, day) => sum + dayTotal(day.points, rule),
+    (sum, day) => sum + dayTotal(day, rule),
     0
   );
   const changeCount = summaries.reduce((sum, s) => sum + s.changeCount, 0);
@@ -139,6 +184,14 @@ export function WorkDayApp() {
     [...workDay.items.values()],
     workDay.identity
   );
+
+  const canStoreMeetings = quick.parentId !== null;
+  const afterMeetingChange = (ok: boolean) => {
+    if (ok) {
+      setDraft(null);
+      void quick.reload();
+    }
+  };
 
   const assignedTo = workDay.settings?.assignedTo.trim() ?? '';
   const subject = assignedTo === '' ? 'you' : assignedTo;
@@ -269,6 +322,76 @@ export function WorkDayApp() {
           rule={rule}
           mode={mode}
           onModeChange={setMode}
+          onDraw={
+            canStoreMeetings
+              ? (_key, interval) => {
+                  setDraft(draftFor(interval));
+                }
+              : undefined
+          }
+          onSelectMeeting={(occurrence) => {
+            setDraft({
+              id: occurrence.meeting.id,
+              name: occurrence.meeting.name,
+              schedule: occurrence.meeting.schedule,
+              date: occurrence.date
+            });
+          }}
+        />
+      )}
+      <div className={classes.meetingBar}>
+        {canStoreMeetings ? (
+          <>
+            <span className={classes.note}>
+              Drag across a day to draw a meeting; click one to edit it.
+            </span>
+            {workDay.day && !draft && (
+              <Button
+                onClick={() => {
+                  setDraft(draftFor(defaultMeeting(workDay.day ?? '', rule)));
+                }}
+                description="Add a meeting on the working day without drawing it"
+              >
+                + Meeting
+              </Button>
+            )}
+          </>
+        ) : (
+          <span className={classes.note}>
+            Set a quick-task parent in Settings to keep meetings.
+          </span>
+        )}
+        {meetings.unreadable > 0 && (
+          <span className={classes.note}>
+            {plural(
+              meetings.unreadable,
+              'meeting task has',
+              'meeting tasks have'
+            )}{' '}
+            a time line that could not be read.
+          </span>
+        )}
+        {meetings.error && (
+          <span className={classes.error}>{meetings.error}</span>
+        )}
+      </div>
+      {draft && (
+        <MeetingForm
+          key={`${String(draft.id ?? 'new')}-${draft.date}-${draft.schedule.start}`}
+          draft={draft}
+          isBusy={meetings.isBusy}
+          onCreate={(name, schedule) => {
+            void meetings.create(name, schedule).then(afterMeetingChange);
+          }}
+          onSave={(id, name, schedule) => {
+            void meetings.save(id, name, schedule).then(afterMeetingChange);
+          }}
+          onRemove={(id) => {
+            void meetings.remove(id).then(afterMeetingChange);
+          }}
+          onClose={() => {
+            setDraft(null);
+          }}
         />
       )}
 
@@ -390,12 +513,17 @@ function PullRequestGroup({
     return null;
   }
   return (
-    <div className={classes.group}>
+    <div className={classes.prGroup}>
       <h3 className={classes.groupTitle}>{title}</h3>
       <div role="list">
         {items.map((pr) => (
           <div key={pr.id} role="listitem" className={classes.entry}>
-            <a href={pr.url} target="_blank" rel="noreferrer">
+            <a
+              className={classes.prLink}
+              href={pr.url}
+              target="_blank"
+              rel="noreferrer"
+            >
               PR {pr.id}: {pr.title}
             </a>
             <span className={classes.note}>{pullRequestNote(pr, mode)}</span>

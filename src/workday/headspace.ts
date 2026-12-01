@@ -11,12 +11,17 @@
  * user's own pull requests, read either as opened-plus-comments or as commits
  * (`OwnPullRequestMode`), never both.
  */
-export type HeadspaceSource = 'workItem' | 'review' | 'ownPullRequest';
+export type HeadspaceSource =
+  | 'workItem'
+  | 'review'
+  | 'ownPullRequest'
+  | 'meeting';
 
 export const SOURCES: HeadspaceSource[] = [
   'workItem',
   'review',
-  'ownPullRequest'
+  'ownPullRequest',
+  'meeting'
 ];
 
 export type OwnPullRequestMode = 'opened' | 'commits';
@@ -124,7 +129,12 @@ function mergeIntervals(intervals: Interval[]): Interval[] {
 /** The blocks a set of points makes under the rule. */
 export function buildBlocks(
   points: HeadspacePoint[],
-  rule: HeadspaceRule
+  rule: HeadspaceRule,
+  /**
+   * Time boxes (meetings) that count for exactly their own length: merged
+   * with what they touch, never padded or widened to the minimum.
+   */
+  meetings: Interval[] = []
 ): Interval[] {
   const half = (rule.windowMinutes * MINUTE) / 2;
   const min = rule.minBlockMinutes * MINUTE;
@@ -141,7 +151,7 @@ export function buildBlocks(
     const middle = (b.start + b.end) / 2;
     return { start: middle - min / 2, end: middle + min / 2 };
   });
-  return mergeIntervals(blocks);
+  return mergeIntervals([...blocks, ...meetings]);
 }
 
 export function totalMinutes(blocks: Interval[]): number {
@@ -156,19 +166,25 @@ export interface Step extends Interval {
 }
 
 function zeroCounts(): Record<HeadspaceSource, number> {
-  return { workItem: 0, review: 0, ownPullRequest: 0 };
+  return { workItem: 0, review: 0, ownPullRequest: 0, meeting: 0 };
 }
 
 /** How many windows overlap at each moment, per source. Gaps are left out. */
 export function overlapSteps(
   points: HeadspacePoint[],
-  rule: HeadspaceRule
+  rule: HeadspaceRule,
+  /** Meetings: one level each, for exactly their length. */
+  meetings: Interval[] = []
 ): Step[] {
   const half = (rule.windowMinutes * MINUTE) / 2;
   const edges: { at: number; source: HeadspaceSource; delta: number }[] = [];
   for (const p of points) {
     edges.push({ at: p.at - half, source: p.source, delta: 1 });
     edges.push({ at: p.at + half, source: p.source, delta: -1 });
+  }
+  for (const m of meetings) {
+    edges.push({ at: m.start, source: 'meeting', delta: 1 });
+    edges.push({ at: m.end, source: 'meeting', delta: -1 });
   }
   edges.sort((a, b) => a.at - b.at);
   const steps: Step[] = [];

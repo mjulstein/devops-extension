@@ -142,3 +142,37 @@
   color: var(--color-text-secondary);
   font-weight: 600;
 }
+
+.meeting {
+  fill: var(--color-text-secondary);
+}
+
+.meetingSwatch {
+  background: var(--color-text-secondary);
+}
+
+/* Drawn over the bars so a meeting can be clicked anywhere in its height. */
+.meetingBox {
+  fill: transparent;
+  stroke: var(--color-text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.meetingBox:hover {
+  fill: var(--color-surface-hover);
+  fill-opacity: 0.4;
+}
+
+.drawable {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.selection {
+  fill: var(--color-accent);
+  fill-opacity: 0.3;
+  stroke: var(--color-accent);
+  vector-effect: non-scaling-stroke;
+}

@@ -132,7 +132,12 @@ blocks of at least 30 minutes, and shows a row per day with the total; stacked
 bars show how much went on at once, and a day expands into a lane per source.
 A day runs 06:00 to 06:00, every row covers those same 24 hours, and your core
 hours (08–16 by default) are framed in the same place on each, so days line
-up as you step through them. The numbers are on Settings → **Insights**.
+up as you step through them. Drag across a day to draw a **meeting**: it is kept
+as a quick task tagged `meeting` with its time in a readable line of the
+description, can repeat (daily, weekly, every two weeks), counts for exactly
+its length, and still counts once archived. **Open in Teams** fills in Teams'
+own new-meeting form with its name and time. The numbers are on Settings →
+**Insights**.
 
 Every page's title carries the short git sha the build came from — the popped
 out panel, the bookmark manager and the settings window all show it in their

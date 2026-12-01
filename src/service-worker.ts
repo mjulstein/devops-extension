@@ -47,6 +47,11 @@ import {
 import { getWorkItemDetails } from './devops/workItemDetails';
 import { fetchInProgressByMe } from './devops/inProgressByMeApi';
 import { fetchReplies } from './devops/repliesApi';
+import {
+  fetchMeetingTasks,
+  removeMeetingTask,
+  updateMeetingTask
+} from './devops/meetingTasks';
 import { fetchPullRequestDay } from './devops/pullRequestDay';
 import { fetchWindowActivity } from './devops/workDayApi';
 import {
@@ -1063,7 +1068,27 @@ type RuntimeMessage =
         pageUrl: string;
         title?: string;
         noteUrl?: string;
+        /** A whole description, for meetings. */
+        description?: string;
+        tags?: string;
       };
+    }
+  | {
+      type: 'FETCH_MEETINGS';
+      payload: { settings: Settings; tag: string };
+    }
+  | {
+      type: 'UPDATE_MEETING';
+      payload: {
+        settings: Settings;
+        id: number;
+        title: string;
+        description: string;
+      };
+    }
+  | {
+      type: 'REMOVE_MEETING';
+      payload: { settings: Settings; id: number };
     }
   | {
       type: 'FETCH_QUICK_TASKS';
@@ -1608,8 +1633,69 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === 'FETCH_MEETINGS') {
+      const { settings, tag } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          fetchMeetingTasks(
+            context.organization,
+            context.project,
+            [
+              Number(settings.quickTaskParentId.trim()),
+              Number(settings.quickTaskArchiveId.trim())
+            ],
+            tag
+          )
+        )
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'UPDATE_MEETING') {
+      const { settings, id, title, description } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          updateMeetingTask(
+            context.organization,
+            context.project,
+            id,
+            title,
+            description
+          )
+        )
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'REMOVE_MEETING') {
+      const { settings, id } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          removeMeetingTask(context.organization, context.project, id)
+        )
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
     if (message.type === 'CREATE_QUICK_TASK') {
-      const { settings, pageTitle, pageUrl, title, noteUrl } = message.payload;
+      const {
+        settings,
+        pageTitle,
+        pageUrl,
+        title,
+        noteUrl,
+        description,
+        tags
+      } = message.payload;
       const parentId = Number(settings.quickTaskParentId.trim());
 
       resolveWorkItemsContext(settings)
@@ -1620,6 +1706,8 @@ chrome.runtime.onMessage.addListener(
             parentId,
             title,
             noteUrl,
+            description,
+            tags,
             pageTitle,
             pageUrl,
             assignedTo: settings.assignedTo

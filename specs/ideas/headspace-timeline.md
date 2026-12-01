@@ -53,6 +53,39 @@ Later, in this order:
 The timeline is built from a plain list of `{ at, source }` points, so a new source only
 adds points.
 
+## Meetings
+
+Meetings take headspace that leaves almost no Azure DevOps trace, so they show as gaps.
+They are drawn by hand rather than read from a calendar: no Graph app registration, no
+tenant consent, nothing to sign in to.
+
+- **Draw** by dragging across a day's row; the selection snaps to 15 minutes. A form under
+  the timeline holds name, start and end (editable to the minute), repeat and end date.
+  **Create** writes the meeting; closing the form drops the drawing.
+- **Stored as a quick task** under the quick-task parent, so it outlives the browser:
+  title `Meeting: <name>`, tag `meeting`, and one readable line in the description:
+  - one-off: `Meeting: 2026-12-01 09:00–10:00`
+  - repeating: `Meeting: 09:00–09:15 · Daily from 2026-12-01 until 2027-06-30 · skip 2026-12-24`
+
+  Times are local clock times, so a repeating meeting stays at 09:00 across daylight
+  saving. The quick-task rules hold: no `#`/`!` before a number, no relation but the
+  parent.
+- **Repeats**: `Daily` (weekdays), `Weekly on Mon, Wed`, `Every 2 weeks on Tue`; start
+  date, optional end date. Monthly and richer rules are out: draw those as one-offs.
+- **Found** under the quick-task parent and its archive, in any state but Removed: an
+  archived or done meeting still happened.
+- **Counts** for exactly its length, merged with blocks it overlaps or touches; never
+  padded or widened to the minimum block. Draw it longer to count time around it.
+  A repeating occurrence counts only on a day with other activity of the user's (a day off
+  has none, so it drops out by itself) and not on a skipped day; a one-off always counts.
+- **Shown** as a solid box in its own colour, and as a **Meetings** lane when expanded.
+- **Edit** by clicking a box: the same form with **Save**, **Skip this day** (repeating)
+  and **Remove**, which sets the task to Removed (reversible; archive keeps meaning done).
+  The Basic process has no Removed state for a Task, so Remove fails there.
+- **Open in Teams** in the form opens Teams' own new-meeting form with the name and time
+  filled in (`teams.microsoft.com/l/meeting/new`), independent of the quick task: nothing
+  is booked until it is sent in Teams, and recurrence is set there.
+
 ## Layout
 
 On the dashboard, a strip above the two columns:

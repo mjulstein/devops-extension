@@ -50,6 +50,27 @@ describe('buildBlocks', () => {
   });
 });
 
+describe('meetings', () => {
+  it('count for exactly their length, merged with what they touch', () => {
+    const standUp = { start: 0, end: 15 * MIN };
+    expect(totalMinutes(buildBlocks([], DEFAULT_RULE, [standUp]))).toBe(15);
+    // A point right after the meeting: its 30-minute block overlaps the meeting.
+    const blocks = buildBlocks([wi(20)], DEFAULT_RULE, [standUp]);
+    expect(blocks).toEqual([{ start: 0, end: 35 * MIN }]);
+  });
+
+  it('show as one level for their whole length', () => {
+    const steps = overlapSteps([], DEFAULT_RULE, [{ start: 0, end: 60 * MIN }]);
+    expect(steps).toEqual([
+      {
+        start: 0,
+        end: 60 * MIN,
+        counts: { workItem: 0, review: 0, ownPullRequest: 0, meeting: 1 }
+      }
+    ]);
+  });
+});
+
 describe('overlapSteps', () => {
   it('counts overlapping windows per source and leaves gaps out', () => {
     const steps = overlapSteps([wi(0), pr(5), wi(100)], DEFAULT_RULE);
@@ -60,7 +81,7 @@ describe('overlapSteps', () => {
     expect(both).toEqual({
       start: -2.5 * MIN,
       end: 7.5 * MIN,
-      counts: { workItem: 1, review: 1, ownPullRequest: 0 }
+      counts: { workItem: 1, review: 1, ownPullRequest: 0, meeting: 0 }
     });
     expect(steps.every((s) => s.start < 13 * MIN || s.start >= 92 * MIN)).toBe(
       true

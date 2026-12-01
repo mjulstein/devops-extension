@@ -35,12 +35,12 @@ export interface Settings {
   /**
    * The headspace timeline's rule, as text so a cleared field asks for the
    * default: the window each activity holds (minutes), the shortest block
-   * (minutes), and the hours the day's frame spans.
+   * (minutes), and the core hours framed on every row (clock hours).
    */
   headspaceWindowMinutes: string;
   headspaceMinBlockMinutes: string;
-  headspaceDayFrom: string;
-  headspaceDayTo: string;
+  headspaceCoreFrom: string;
+  headspaceCoreTo: string;
   /**
    * Colour tokens overridden per theme, keyed by custom-property name without
    * the leading dashes. Absent tokens fall through to the defaults in

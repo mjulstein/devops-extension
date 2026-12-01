@@ -133,3 +133,19 @@
   margin-inline-start: 8px;
   font-size: 11px;
 }
+
+.meetingBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 4px 16px 0;
+}
+
+.prGroup {
+  margin-block-start: 12px;
+}
+
+.prLink {
+  font-size: 13px;
+}

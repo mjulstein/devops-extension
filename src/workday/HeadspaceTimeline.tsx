@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type PointerEvent } from 'react';
 import clsx from 'clsx';
 import { addDays, DAY_START_HOUR, dayStart } from '@/devops/workDay';
 import { Button } from '@/sidepanel/atoms/Button';
@@ -15,6 +15,7 @@ import {
   type HeadspaceSource,
   type Interval
 } from './headspace';
+import type { MeetingOccurrence } from './meetings';
 import classes from './HeadspaceTimeline.module.css';
 
 export interface TimelineDay {
@@ -22,13 +23,20 @@ export interface TimelineDay {
   key: string;
   label: string;
   points: HeadspacePoint[];
+  /** The meetings that count on the day. */
+  meetings: MeetingOccurrence[];
 }
 
 const SOURCE_LABEL: Record<HeadspaceSource, string> = {
   workItem: 'Work items',
   review: 'Reviews',
-  ownPullRequest: 'Your PRs'
+  ownPullRequest: 'Your PRs',
+  meeting: 'Meetings'
 };
+
+const MINUTE = 60_000;
+/** A drawn meeting snaps to quarter hours. */
+const SNAP = 15 * MINUTE;
 
 /** The moment a clock hour (fractions allowed) falls at on a day's date. */
 function clockOn(key: string, hour: number): number {
@@ -44,14 +52,24 @@ const BAND_HEIGHT = 4;
 interface Lane {
   label: string;
   points: HeadspacePoint[];
+  meetings: MeetingOccurrence[];
 }
 
 /** The day's headspace in minutes, counting overlapping work once. */
-export function dayTotal(
-  points: HeadspacePoint[],
-  rule: HeadspaceRule
-): number {
-  return totalMinutes(buildBlocks(points, rule));
+export function dayTotal(day: TimelineDay, rule: HeadspaceRule): number {
+  return totalMinutes(
+    buildBlocks(
+      day.points,
+      rule,
+      day.meetings.map((m) => m.interval)
+    )
+  );
+}
+
+interface Drag {
+  key: string;
+  anchor: number;
+  current: number;
 }
 
 /**
@@ -59,27 +77,43 @@ export function dayTotal(
  * source, over a thin band marking the blocks, and the total at the end. Every
  * row runs 06:00 to 06:00 on one bar scale, with the core hours framed in the
  * same place, so days compare at a glance.
- * Expanding a day gives each source a lane of its own.
+ * Expanding a day gives each source a lane of its own. Dragging across a
+ * day's row draws a meeting; clicking a meeting opens it.
  */
 export function HeadspaceTimeline({
   days,
   rule,
   mode,
-  onModeChange
+  onModeChange,
+  onDraw,
+  onSelectMeeting
 }: {
   days: TimelineDay[];
   rule: HeadspaceRule;
   /** How the user's own pull requests are read. */
   mode: OwnPullRequestMode;
   onModeChange: (mode: OwnPullRequestMode) => void;
+  /** A meeting drawn on a day's row; absent when meetings cannot be stored. */
+  onDraw?: (key: string, interval: Interval) => void;
+  onSelectMeeting: (occurrence: MeetingOccurrence) => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [drag, setDrag] = useState<Drag | null>(null);
 
   // A fixed 24-hour axis from the day's start (06:00), the same on every row,
   // so rows line up when stepping through days or stacked into a week.
   let scale = 1;
   for (const day of days) {
-    scale = Math.max(scale, peak(overlapSteps(day.points, rule)));
+    scale = Math.max(
+      scale,
+      peak(
+        overlapSteps(
+          day.points,
+          rule,
+          day.meetings.map((m) => m.interval)
+        )
+      )
+    );
   }
   const hourCells = Array.from(
     { length: 24 },
@@ -109,15 +143,67 @@ export function HeadspaceTimeline({
     const start = dayStart(key).getTime();
     const span = dayStart(addDays(key, 1)).getTime() - start;
     const x = (at: number) => ((at - start) / span) * WIDTH;
-    const steps = overlapSteps(lane.points, rule);
-    const blocks = buildBlocks(lane.points, rule);
+    const intervals = lane.meetings.map((m) => m.interval);
+    const steps = overlapSteps(lane.points, rule, intervals);
+    const blocks = buildBlocks(lane.points, rule, intervals);
+    const canDraw = !sub && onDraw !== undefined;
+
+    // The moment under the pointer, snapped to a quarter hour of the day.
+    const timeAt = (event: PointerEvent<SVGSVGElement>) => {
+      const box = event.currentTarget.getBoundingClientRect();
+      const fraction = Math.min(
+        1,
+        Math.max(0, (event.clientX - box.left) / box.width)
+      );
+      return start + Math.round((fraction * span) / SNAP) * SNAP;
+    };
+    const drawing = drag?.key === key ? drag : null;
+
     return (
       <>
         <svg
-          className={clsx(classes.chart, sub && classes.subChart)}
+          className={clsx(
+            classes.chart,
+            sub && classes.subChart,
+            canDraw && classes.drawable
+          )}
           viewBox={`0 0 ${String(WIDTH)} ${String(BAR_HEIGHT + BAND_HEIGHT + 2)}`}
           preserveAspectRatio="none"
           aria-hidden="true"
+          onPointerDown={
+            canDraw
+              ? (event) => {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  const at = timeAt(event);
+                  setDrag({ key, anchor: at, current: at });
+                }
+              : undefined
+          }
+          onPointerMove={
+            canDraw && drawing
+              ? (event) => {
+                  const at = timeAt(event);
+                  setDrag((current) =>
+                    current ? { ...current, current: at } : current
+                  );
+                }
+              : undefined
+          }
+          onPointerUp={
+            canDraw && drawing
+              ? () => {
+                  setDrag(null);
+                  const from = Math.min(drawing.anchor, drawing.current);
+                  const to = Math.max(drawing.anchor, drawing.current);
+                  if (to - from >= SNAP) {
+                    onDraw?.(key, { start: from, end: to });
+                  }
+                }
+              : undefined
+          }
+          onPointerCancel={() => {
+            setDrag(null);
+          }}
         >
           <rect
             className={classes.core}
@@ -155,6 +241,34 @@ export function HeadspaceTimeline({
               );
             });
           })}
+          {lane.meetings.map((occurrence) => (
+            <rect
+              key={`${String(occurrence.meeting.id)}-${occurrence.date}`}
+              className={classes.meetingBox}
+              x={x(occurrence.interval.start)}
+              width={x(occurrence.interval.end) - x(occurrence.interval.start)}
+              y={0}
+              height={BAR_HEIGHT}
+              onPointerDown={(event) => {
+                // A click on a meeting edits it; it does not start a drawing.
+                event.stopPropagation();
+              }}
+              onClick={() => {
+                onSelectMeeting(occurrence);
+              }}
+            >
+              <title>{occurrence.meeting.name}</title>
+            </rect>
+          ))}
+          {drawing && (
+            <rect
+              className={classes.selection}
+              x={x(Math.min(drawing.anchor, drawing.current))}
+              width={Math.abs(x(drawing.current) - x(drawing.anchor))}
+              y={0}
+              height={BAR_HEIGHT}
+            />
+          )}
           {blocks.map((block: Interval) => (
             <rect
               key={block.start}
@@ -247,7 +361,15 @@ export function HeadspaceTimeline({
               >
                 {isOpen ? '▾' : '▸'} {day.label}
               </Button>
-              {row(day.key, { label: day.label, points: day.points }, false)}
+              {row(
+                day.key,
+                {
+                  label: day.label,
+                  points: day.points,
+                  meetings: day.meetings
+                },
+                false
+              )}
             </div>
             {isOpen &&
               SOURCES.map((source) => (
@@ -259,7 +381,8 @@ export function HeadspaceTimeline({
                     day.key,
                     {
                       label: SOURCE_LABEL[source],
-                      points: day.points.filter((p) => p.source === source)
+                      points: day.points.filter((p) => p.source === source),
+                      meetings: source === 'meeting' ? day.meetings : []
                     },
                     true
                   )}
