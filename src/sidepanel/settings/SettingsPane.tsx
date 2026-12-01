@@ -1,5 +1,6 @@
 import { DEFAULT_MIN_CHANGES, parseMinChanges } from '@/devops/workDay';
 import { DEFAULT_RULE, parseRule } from '@/workday/headspace';
+import { normalizeTimeBoxPrefixes } from '@/workday/timeBoxPrefixes';
 import type { PatRecord, Settings } from '@/types';
 import type { AdoTheme } from '@/devops/theme';
 import { useEffect, useState } from 'react';
@@ -25,6 +26,7 @@ import classes from './SettingsCard.module.css';
 import card from '../atoms/Card.module.css';
 import { FavoritesEditor } from './FavoritesEditor';
 import { SettingsHelp } from './SettingsHelp';
+import { TimeBoxPrefixesEditor } from './TimeBoxPrefixesEditor';
 import { AppFoldersEditor } from './AppFoldersEditor';
 import { useAppFolders } from '@/sidepanel/useAppFolders';
 import {
@@ -262,6 +264,7 @@ export function SettingsPane({
       headspaceMinBlockMinutes: settings.headspaceMinBlockMinutes.trim(),
       headspaceCoreFrom: settings.headspaceCoreFrom.trim(),
       headspaceCoreTo: settings.headspaceCoreTo.trim(),
+      timeBoxPrefixes: normalizeTimeBoxPrefixes(settings.timeBoxPrefixes),
       bookmarkFolderName: settings.bookmarkFolderName.trim(),
       themeOverrides: settings.themeOverrides
     },
@@ -702,6 +705,13 @@ export function SettingsPane({
               In force now: {parseRule(settings).coreTo}.
             </span>
           </label>
+
+          <TimeBoxPrefixesEditor
+            settings={settings}
+            onChange={(timeBoxPrefixes) => {
+              onChange({ ...settings, timeBoxPrefixes });
+            }}
+          />
         </div>
       )}
 

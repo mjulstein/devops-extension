@@ -6,14 +6,16 @@ import {
 } from '@/sidepanel/tabMessaging/runtimeResponse';
 import type { MeetingTask } from '@/devops/meetingTasks';
 import {
+  addTimeLine,
   formatMeetingLine,
   MEETING_TAG,
-  MEETING_TITLE_PREFIX,
-  parseMeetingLine,
-  withMeetingLine,
+  parseTimeLines,
+  removeTimeLine,
+  replaceTimeLine,
   type Meeting,
   type MeetingSchedule
 } from './meetings';
+import { splitTitle } from './timeBoxPrefixes';
 
 async function send<T>(type: string, payload: unknown): Promise<T> {
   const response: RuntimeResponse<T> = expectRuntimeResponse<T>(
@@ -26,16 +28,17 @@ async function send<T>(type: string, payload: unknown): Promise<T> {
   return response.result;
 }
 
-function nameOf(title: string): string {
-  return title.startsWith(MEETING_TITLE_PREFIX)
-    ? title.slice(MEETING_TITLE_PREFIX.length)
-    : title;
+function titleOf(prefix: string, name: string): string {
+  return prefix === '' ? name : `${prefix}: ${name}`;
 }
 
+const LINE_GONE =
+  'That time line was changed elsewhere; reload, or edit it in Azure DevOps.';
+
 /**
- * Meetings, stored as quick tasks tagged `meeting` under the quick-task parent
- * or its archive. A task whose time line cannot be read is left out rather
- * than guessed at; fixing the line in Azure DevOps brings it back.
+ * Time boxes, stored as quick tasks tagged `meeting` under the quick-task
+ * parent or its archive; each readable session line is one time box. A task
+ * with no readable line is counted, not guessed at.
  */
 export function useMeetings(settings: Settings | null) {
   const [tasks, setTasks] = useState<MeetingTask[]>([]);
@@ -66,16 +69,23 @@ export function useMeetings(settings: Settings | null) {
   const meetings: Meeting[] = [];
   let unreadable = 0;
   for (const task of tasks) {
-    const schedule = parseMeetingLine(task.description);
-    if (schedule) {
+    const lines = parseTimeLines(task.description);
+    if (lines.length === 0) {
+      unreadable += 1;
+    }
+    const { prefix, name } = splitTitle(task.title);
+    for (const line of lines) {
       meetings.push({
         id: task.id,
-        name: nameOf(task.title),
+        prefix,
+        name,
         url: task.url,
-        schedule
+        schedule: line.schedule,
+        raw: line.raw,
+        label: line.label,
+        note: line.note,
+        lineCount: lines.length
       });
-    } else {
-      unreadable += 1;
     }
   }
 
@@ -99,34 +109,61 @@ export function useMeetings(settings: Settings | null) {
   const descriptionOf = (id: number) =>
     tasks.find((t) => t.id === id)?.description ?? '';
 
+  const update = (id: number, title: string, description: string | null) => {
+    if (description === null) {
+      throw new Error(LINE_GONE);
+    }
+    return send('UPDATE_MEETING', { settings, id, title, description });
+  };
+
   return {
     meetings,
+    /** Every time-box task title, for prefix suggestions. */
+    titles: tasks.map((t) => t.title),
     unreadable,
     error,
     isBusy,
-    create: (name: string, schedule: MeetingSchedule) =>
+    create: (prefix: string, name: string, schedule: MeetingSchedule) =>
       run(() =>
         send('CREATE_QUICK_TASK', {
           settings,
           pageTitle: '',
           pageUrl: '',
-          title: `${MEETING_TITLE_PREFIX}${name}`,
-          description: withMeetingLine('', formatMeetingLine(schedule)),
+          title: titleOf(prefix, name),
+          description: addTimeLine(
+            '',
+            formatMeetingLine(schedule, prefix || 'Meeting')
+          ),
           tags: MEETING_TAG
         })
       ),
-    save: (id: number, name: string, schedule: MeetingSchedule) =>
+    save: (
+      meeting: Meeting,
+      prefix: string,
+      name: string,
+      schedule: MeetingSchedule
+    ) =>
       run(() =>
-        send('UPDATE_MEETING', {
-          settings,
-          id,
-          title: `${MEETING_TITLE_PREFIX}${name}`,
-          description: withMeetingLine(
-            descriptionOf(id),
-            formatMeetingLine(schedule)
+        update(
+          meeting.id,
+          titleOf(prefix, name),
+          replaceTimeLine(
+            descriptionOf(meeting.id),
+            meeting.raw,
+            formatMeetingLine(schedule, meeting.label, meeting.note)
           )
-        })
+        )
       ),
-    remove: (id: number) => run(() => send('REMOVE_MEETING', { settings, id }))
+    /** Removes the line, or the whole task when it is the only one. */
+    remove: (meeting: Meeting) =>
+      run(() =>
+        meeting.lineCount > 1
+          ? update(
+              meeting.id,
+              titleOf(meeting.prefix, meeting.name),
+              removeTimeLine(descriptionOf(meeting.id), meeting.raw)
+            )
+          : send('REMOVE_MEETING', { settings, id: meeting.id })
+      )
   };
 }

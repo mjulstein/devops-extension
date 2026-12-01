@@ -41,6 +41,8 @@ export interface Settings {
   headspaceMinBlockMinutes: string;
   headspaceCoreFrom: string;
   headspaceCoreTo: string;
+  /** Time-box title prefixes and their colours on the timeline. */
+  timeBoxPrefixes: TimeBoxPrefix[];
   /**
    * Colour tokens overridden per theme, keyed by custom-property name without
    * the leading dashes. Absent tokens fall through to the defaults in
@@ -48,6 +50,12 @@ export interface Settings {
    * than a full copy of the palette that would silently freeze against it.
    */
   themeOverrides: ThemeOverrides;
+}
+
+export interface TimeBoxPrefix {
+  prefix: string;
+  /** `#rrggbb`, or empty for the default time-box colour. */
+  color: string;
 }
 
 export interface ThemeOverrides {

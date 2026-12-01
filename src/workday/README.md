@@ -36,8 +36,8 @@ no working day is remembered in `chrome.storage.local` under
   a lane per source. Every row is the same fixed 24 hours from 06:00 on one bar
   scale, with the core hours (08–16 by default) framed in the same place, so
   days compare as you step and can later be stacked into a week. Dragging
-  across a day's row draws a meeting (snapped to 15 minutes); clicking a
-  meeting box opens it.
+  across a day's row draws a time box (snapped to 15 minutes); clicking one
+  opens it. A time box whose prefix has a colour is drawn in it.
 - `usePullRequestDay.ts` — the user's PR activity across the days on screen
   (`FETCH_WORK_DAY_PULL_REQUESTS`, calls in
   [`src/devops/pullRequestDay.ts`](../devops/pullRequestDay.ts)): comments,
@@ -46,19 +46,26 @@ no working day is remembered in `chrome.storage.local` under
   others' PRs are **Reviews**, always; the user's own PRs are **Your PRs**,
   as opened + comments or as commits, never both. Also the row notes for the
   **Your PRs** and **Reviewed** groups under What was done.
-- `meetings.ts` — meetings, pure: the readable description line a meeting
-  task carries (`Meeting: 2026-12-01 09:00–10:00`, or `Meeting: 09:00–09:15 ·
-  Daily from … until … · skip …`), its repeats (Daily on weekdays, Weekly,
+- `meetings.ts` — time boxes, pure: the readable description lines a
+  time-box task carries, one per session, with any label and an optional
+  trailing note on a one-off (`Meeting: 2026-12-01 09:00–10:00 · note`, or
+  `Meeting: 09:00–09:15 · Daily from … until … · skip …`), adding, replacing
+  and removing a line in place, its repeats (Daily on weekdays, Weekly,
   Every 2 weeks), which occurrences count on a day (a repeating one only on a
   day with other activity, never on a skipped date), and the Teams new-meeting
   link. A meeting counts for exactly its length, merged with what it touches.
-- `useMeetings.ts` — meeting tasks under the quick-task parent and archive
-  (tag `meeting`, any state but Removed), and create / save / remove through
+- `timeBoxPrefixes.ts` — a time box's type is its title prefix (before the
+  first colon); the `timeBoxPrefixes` setting gives each a colour, and
+  prefixes used in titles but not listed are suggested.
+- `useMeetings.ts` — time-box tasks under the quick-task parent and archive
+  (tag `meeting`, any state but Removed), one time box per readable line, and
+  create / save / remove through
   `CREATE_QUICK_TASK`, `UPDATE_MEETING` and `REMOVE_MEETING` (calls in
   [`src/devops/meetingTasks.ts`](../devops/meetingTasks.ts)).
 - `MeetingForm.tsx` + `MeetingForm.module.css` — the form a drawn or clicked
-  meeting opens: name, date, start, end, repeat, until; Create or Save, Skip
-  this day, Remove, and **Open in Teams**, which only opens Teams' own form.
+  time box opens: type, name, date, start, end, repeat, until; Create or
+  Save, Skip this day, Remove (the line, or the task when it is its only one),
+  and **Open in Teams**, which only opens Teams' own form.
 - `useOwnPullRequestMode.ts` — the timeline's *opened + comments / commits*
   switch, remembered browser-locally (`workDayOwnPullRequestMode`).
 - `useReplies.ts` — the **Mentioned you** / **Replied to you** groups: threads

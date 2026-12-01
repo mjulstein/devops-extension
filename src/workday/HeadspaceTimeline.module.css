@@ -165,6 +165,18 @@
   fill-opacity: 0.4;
 }
 
+/* A time box in its prefix's colour, which comes as fill and stroke. */
+.timeBox {
+  fill-opacity: 0.3;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.timeBox:hover {
+  fill-opacity: 0.5;
+}
+
 .drawable {
   cursor: crosshair;
   touch-action: none;

@@ -78,10 +78,18 @@ tenant consent, nothing to sign in to.
   padded or widened to the minimum block. Draw it longer to count time around it.
   A repeating occurrence counts only on a day with other activity of the user's (a day off
   has none, so it drops out by itself) and not on a skipped day; a one-off always counts.
-- **Shown** as a solid box in its own colour, and as a **Meetings** lane when expanded.
+- **Shown** as a box over the bars, and as a **Time boxes** lane when expanded.
 - **Edit** by clicking a box: the same form with **Save**, **Skip this day** (repeating)
   and **Remove**, which sets the task to Removed (reversible; archive keeps meaning done).
   The Basic process has no Removed state for a Task, so Remove fails there.
+- **Time-box types**: a meeting is one type of time box. The title prefix before the first
+  colon is the type (`Meeting: …`, or any other). Settings → **Insights** lists prefixes,
+  `Meeting` by default, each with a colour square (empty = the default colour) that marks
+  its boxes on the timeline; prefixes found in time-box titles but not listed are offered
+  as suggestions. The form picks the type for a new box.
+- **Several sessions per task**: a task may carry several time lines, each its own box.
+  Any label works (`Review: 2026-12-01 10:45–11:05`), and a one-off line may end in
+  `· <note>`, kept on save. Remove on such a task removes only that line.
 - **Open in Teams** in the form opens Teams' own new-meeting form with the name and time
   filled in (`teams.microsoft.com/l/meeting/new`), independent of the quick task: nothing
   is booked until it is sent in Teams, and recurrence is set there.

@@ -33,6 +33,7 @@ describe('fetchWorkItems.test.ts', () => {
         headspaceMinBlockMinutes: '',
         headspaceCoreFrom: '',
         headspaceCoreTo: '',
+        timeBoxPrefixes: [],
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },
@@ -86,6 +87,7 @@ describe('fetchWorkItems.test.ts', () => {
           headspaceMinBlockMinutes: '',
           headspaceCoreFrom: '',
           headspaceCoreTo: '',
+          timeBoxPrefixes: [],
           bookmarkFolderName: '',
           themeOverrides: { light: {}, dark: {} }
         },
@@ -118,6 +120,7 @@ describe('fetchWorkItems.test.ts', () => {
         headspaceMinBlockMinutes: '',
         headspaceCoreFrom: '',
         headspaceCoreTo: '',
+        timeBoxPrefixes: [],
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },

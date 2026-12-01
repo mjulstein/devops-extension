@@ -22,6 +22,11 @@ import { useOwnPullRequestMode } from './useOwnPullRequestMode';
 import { useMeetings } from './useMeetings';
 import { MeetingForm, type MeetingDraft } from './MeetingForm';
 import { calendarDateOf, clockOf, meetingsOnDay } from './meetings';
+import {
+  colorFor,
+  DEFAULT_TIME_BOX_PREFIXES,
+  normalizeTimeBoxPrefixes
+} from './timeBoxPrefixes';
 import type { Interval } from './headspace';
 import { pullRequestNote, pullRequestPoints } from './pullRequestPoints';
 import type { PullRequestDayItem } from '@/devops/pullRequestDay';
@@ -73,10 +78,11 @@ function timeAgo(iso: string, now: number): string {
     : `${String(Math.round(hours / 24))} days ago`;
 }
 
-/** A fresh one-off meeting over an interval, for the form. */
-function draftFor(interval: Interval): MeetingDraft {
+/** A fresh one-off time box over an interval, for the form. */
+function draftFor(interval: Interval, prefix: string): MeetingDraft {
   const date = calendarDateOf(interval.start);
   return {
+    prefix,
     name: '',
     schedule: {
       kind: 'once',
@@ -124,6 +130,13 @@ export function WorkDayApp() {
     mode === 'commits'
   );
   const rule = workDay.settings ? parseRule(workDay.settings) : DEFAULT_RULE;
+  const prefixes = normalizeTimeBoxPrefixes(
+    workDay.settings?.timeBoxPrefixes ?? DEFAULT_TIME_BOX_PREFIXES
+  );
+  const newPrefix =
+    prefixes.find((p) => p.prefix === 'Meeting')?.prefix ??
+    prefixes[0]?.prefix ??
+    '';
 
   useEffect(() => {
     void loadLastKnownTheme().then(applyTheme);
@@ -325,13 +338,15 @@ export function WorkDayApp() {
           onDraw={
             canStoreMeetings
               ? (_key, interval) => {
-                  setDraft(draftFor(interval));
+                  setDraft(draftFor(interval, newPrefix));
                 }
               : undefined
           }
+          colorOf={(prefix) => colorFor(prefixes, prefix)}
           onSelectMeeting={(occurrence) => {
             setDraft({
-              id: occurrence.meeting.id,
+              meeting: occurrence.meeting,
+              prefix: occurrence.meeting.prefix,
               name: occurrence.meeting.name,
               schedule: occurrence.meeting.schedule,
               date: occurrence.date
@@ -343,30 +358,32 @@ export function WorkDayApp() {
         {canStoreMeetings ? (
           <>
             <span className={classes.note}>
-              Drag across a day to draw a meeting; click one to edit it.
+              Drag across a day to draw a time box; click one to edit it.
             </span>
             {workDay.day && !draft && (
               <Button
                 onClick={() => {
-                  setDraft(draftFor(defaultMeeting(workDay.day ?? '', rule)));
+                  setDraft(
+                    draftFor(defaultMeeting(workDay.day ?? '', rule), newPrefix)
+                  );
                 }}
-                description="Add a meeting on the working day without drawing it"
+                description="Add a time box on the working day without drawing it"
               >
-                + Meeting
+                + Time box
               </Button>
             )}
           </>
         ) : (
           <span className={classes.note}>
-            Set a quick-task parent in Settings to keep meetings.
+            Set a quick-task parent in Settings to keep time boxes.
           </span>
         )}
         {meetings.unreadable > 0 && (
           <span className={classes.note}>
             {plural(
               meetings.unreadable,
-              'meeting task has',
-              'meeting tasks have'
+              'time-box task has',
+              'time-box tasks have'
             )}{' '}
             a time line that could not be read.
           </span>
@@ -377,17 +394,22 @@ export function WorkDayApp() {
       </div>
       {draft && (
         <MeetingForm
-          key={`${String(draft.id ?? 'new')}-${draft.date}-${draft.schedule.start}`}
+          key={`${String(draft.meeting?.id ?? 'new')}-${draft.date}-${draft.schedule.start}`}
           draft={draft}
+          prefixes={prefixes.map((p) => p.prefix)}
           isBusy={meetings.isBusy}
-          onCreate={(name, schedule) => {
-            void meetings.create(name, schedule).then(afterMeetingChange);
+          onCreate={(prefix, name, schedule) => {
+            void meetings
+              .create(prefix, name, schedule)
+              .then(afterMeetingChange);
           }}
-          onSave={(id, name, schedule) => {
-            void meetings.save(id, name, schedule).then(afterMeetingChange);
+          onSave={(meeting, prefix, name, schedule) => {
+            void meetings
+              .save(meeting, prefix, name, schedule)
+              .then(afterMeetingChange);
           }}
-          onRemove={(id) => {
-            void meetings.remove(id).then(afterMeetingChange);
+          onRemove={(meeting) => {
+            void meetings.remove(meeting).then(afterMeetingChange);
           }}
           onClose={() => {
             setDraft(null);

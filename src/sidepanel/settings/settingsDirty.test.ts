@@ -17,6 +17,7 @@ const SAVED: Settings = {
   headspaceMinBlockMinutes: '',
   headspaceCoreFrom: '',
   headspaceCoreTo: '',
+  timeBoxPrefixes: [],
   bookmarkFolderName: 'my-favorites',
   themeOverrides: { light: {}, dark: {} }
 };

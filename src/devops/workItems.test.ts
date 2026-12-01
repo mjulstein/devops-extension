@@ -80,6 +80,7 @@ describe('workItems.ts', () => {
         headspaceMinBlockMinutes: '',
         headspaceCoreFrom: '',
         headspaceCoreTo: '',
+        timeBoxPrefixes: [],
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },
@@ -188,6 +189,7 @@ describe('workItems.ts', () => {
         headspaceMinBlockMinutes: '',
         headspaceCoreFrom: '',
         headspaceCoreTo: '',
+        timeBoxPrefixes: [],
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },
@@ -298,6 +300,7 @@ describe('workItems.ts', () => {
         headspaceMinBlockMinutes: '',
         headspaceCoreFrom: '',
         headspaceCoreTo: '',
+        timeBoxPrefixes: [],
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },
@@ -384,6 +387,7 @@ describe('workItems.ts', () => {
         headspaceMinBlockMinutes: '',
         headspaceCoreFrom: '',
         headspaceCoreTo: '',
+        timeBoxPrefixes: [],
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },
@@ -431,6 +435,7 @@ describe('workItems.ts', () => {
         headspaceMinBlockMinutes: '',
         headspaceCoreFrom: '',
         headspaceCoreTo: '',
+        timeBoxPrefixes: [],
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },
@@ -507,6 +512,7 @@ describe('workItems.ts', () => {
         headspaceMinBlockMinutes: '',
         headspaceCoreFrom: '',
         headspaceCoreTo: '',
+        timeBoxPrefixes: [],
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },

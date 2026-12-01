@@ -1,13 +1,18 @@
 import {
+  addTimeLine,
   formatMeetingLine,
   meetingsOnDay,
   occursOn,
-  parseMeetingLine,
+  parseTimeLines,
+  removeTimeLine,
+  replaceTimeLine,
   teamsMeetingUrl,
-  withMeetingLine,
   type Meeting,
   type MeetingSchedule
 } from './meetings';
+
+const scheduleOf = (description: string) =>
+  parseTimeLines(description)[0]?.schedule ?? null;
 
 const daily: MeetingSchedule = {
   kind: 'repeat',
@@ -29,9 +34,7 @@ describe('meeting line', () => {
     };
     const line = formatMeetingLine(once);
     expect(line).toBe('Meeting: 2026-12-01 09:00–10:00');
-    expect(parseMeetingLine(`<div>${line}</div><div>notes</div>`)).toEqual(
-      once
-    );
+    expect(scheduleOf(`<div>${line}</div><div>notes</div>`)).toEqual(once);
   });
 
   it('round-trips a repeating meeting with end and skips', () => {
@@ -45,7 +48,7 @@ describe('meeting line', () => {
     expect(line).toBe(
       'Meeting: 09:00–09:15 · Every 2 weeks on Tue, Thu from 2026-12-01 until 2027-06-30 · skip 2026-12-10, 2026-12-24'
     );
-    expect(parseMeetingLine(line)).toEqual({
+    expect(scheduleOf(line)).toEqual({
       ...schedule,
       repeat: { kind: 'biweekly', weekdays: [2, 4] },
       skips: ['2026-12-10', '2026-12-24']
@@ -53,25 +56,42 @@ describe('meeting line', () => {
   });
 
   it('accepts a plain hyphen and single-digit hours typed by hand', () => {
-    expect(parseMeetingLine('Meeting: 2026-12-01 9:00-9:30')).toMatchObject({
+    expect(scheduleOf('Meeting: 2026-12-01 9:00-9:30')).toMatchObject({
       start: '09:00',
       end: '09:30'
     });
   });
 
-  it('returns null for a broken line', () => {
-    expect(parseMeetingLine('Meeting: sometime tomorrow')).toBeNull();
-    expect(parseMeetingLine('<div>no meeting here</div>')).toBeNull();
+  it('finds nothing in a broken line', () => {
+    expect(scheduleOf('Meeting: sometime tomorrow')).toBeNull();
+    expect(scheduleOf('<div>no meeting here: 12</div>')).toBeNull();
   });
 
-  it('replaces the line in place and keeps the notes', () => {
+  it('reads every line, with any label and a trailing note', () => {
+    const lines = parseTimeLines(
+      '<div><a href="u">Page: a title</a></div>' +
+        '<div>Review: 2026-12-01 10:45–11:05 · v3–v5 </div>' +
+        '<div>Review: 2026-12-02 09:00–09:30</div>'
+    );
+    expect(lines.map((l) => [l.label, l.note, l.raw])).toEqual([
+      ['Review', 'v3–v5', 'Review: 2026-12-01 10:45–11:05 · v3–v5'],
+      ['Review', '', 'Review: 2026-12-02 09:00–09:30']
+    ]);
     expect(
-      withMeetingLine(
-        '<div>Meeting: 2026-12-01 09:00–10:00</div><div>notes</div>',
-        'Meeting: 2026-12-02 09:00–10:00'
-      )
-    ).toBe('<div>Meeting: 2026-12-02 09:00–10:00</div><div>notes</div>');
-    expect(withMeetingLine('', 'Meeting: x')).toBe('<div>Meeting: x</div>');
+      formatMeetingLine(lines[0].schedule, lines[0].label, lines[0].note)
+    ).toBe(lines[0].raw);
+  });
+
+  it('adds, replaces and removes a line in place, keeping the rest', () => {
+    const one = 'Meeting: 2026-12-01 09:00–10:00';
+    const two = 'Meeting: 2026-12-02 09:00–10:00';
+    const start = addTimeLine('<div>notes</div>', one);
+    expect(start).toBe(`<div>notes</div><div>${one}</div>`);
+    expect(replaceTimeLine(start, one, two)).toBe(
+      `<div>notes</div><div>${two}</div>`
+    );
+    expect(removeTimeLine(`${start}<div>${two} </div>`, two)).toBe(start);
+    expect(replaceTimeLine(start, two, one)).toBeNull();
   });
 });
 
@@ -99,9 +119,14 @@ describe('occursOn', () => {
 describe('meetingsOnDay', () => {
   const meeting = (schedule: MeetingSchedule): Meeting => ({
     id: 1,
+    prefix: 'Meeting',
     name: 'Stand-up',
     url: 'u',
-    schedule
+    schedule,
+    raw: '',
+    label: 'Meeting',
+    note: '',
+    lineCount: 1
   });
 
   it('drops repeating occurrences on a day with no other activity', () => {

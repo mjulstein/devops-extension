@@ -31,7 +31,7 @@ const SOURCE_LABEL: Record<HeadspaceSource, string> = {
   workItem: 'Work items',
   review: 'Reviews',
   ownPullRequest: 'Your PRs',
-  meeting: 'Meetings'
+  meeting: 'Time boxes'
 };
 
 const MINUTE = 60_000;
@@ -86,7 +86,8 @@ export function HeadspaceTimeline({
   mode,
   onModeChange,
   onDraw,
-  onSelectMeeting
+  onSelectMeeting,
+  colorOf
 }: {
   days: TimelineDay[];
   rule: HeadspaceRule;
@@ -96,6 +97,8 @@ export function HeadspaceTimeline({
   /** A meeting drawn on a day's row; absent when meetings cannot be stored. */
   onDraw?: (key: string, interval: Interval) => void;
   onSelectMeeting: (occurrence: MeetingOccurrence) => void;
+  /** A time-box prefix's colour, or empty for the default. */
+  colorOf: (prefix: string) => string;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -126,6 +129,15 @@ export function HeadspaceTimeline({
       sinceStart < rule.coreTo - DAY_START_HOUR
     );
   };
+
+  const coloredPrefixes = [
+    ...new Map(
+      days
+        .flatMap((day) => day.meetings)
+        .map((o) => [o.meeting.prefix, colorOf(o.meeting.prefix)] as const)
+        .filter(([, color]) => color !== '')
+    )
+  ];
 
   const toggle = (key: string) => {
     setExpanded((current) => {
@@ -241,25 +253,36 @@ export function HeadspaceTimeline({
               );
             });
           })}
-          {lane.meetings.map((occurrence) => (
-            <rect
-              key={`${String(occurrence.meeting.id)}-${occurrence.date}`}
-              className={classes.meetingBox}
-              x={x(occurrence.interval.start)}
-              width={x(occurrence.interval.end) - x(occurrence.interval.start)}
-              y={0}
-              height={BAR_HEIGHT}
-              onPointerDown={(event) => {
-                // A click on a meeting edits it; it does not start a drawing.
-                event.stopPropagation();
-              }}
-              onClick={() => {
-                onSelectMeeting(occurrence);
-              }}
-            >
-              <title>{occurrence.meeting.name}</title>
-            </rect>
-          ))}
+          {lane.meetings.map((occurrence) => {
+            const color = colorOf(occurrence.meeting.prefix);
+            return (
+              <rect
+                key={`${String(occurrence.meeting.id)}-${occurrence.date}-${occurrence.meeting.raw}`}
+                className={color ? classes.timeBox : classes.meetingBox}
+                fill={color || undefined}
+                stroke={color || undefined}
+                x={x(occurrence.interval.start)}
+                width={
+                  x(occurrence.interval.end) - x(occurrence.interval.start)
+                }
+                y={0}
+                height={BAR_HEIGHT}
+                onPointerDown={(event) => {
+                  // A click on a meeting edits it; it does not start a drawing.
+                  event.stopPropagation();
+                }}
+                onClick={() => {
+                  onSelectMeeting(occurrence);
+                }}
+              >
+                <title>
+                  {occurrence.meeting.prefix
+                    ? `${occurrence.meeting.prefix}: ${occurrence.meeting.name}`
+                    : occurrence.meeting.name}
+                </title>
+              </rect>
+            );
+          })}
           {drawing && (
             <rect
               className={classes.selection}
@@ -302,6 +325,18 @@ export function HeadspaceTimeline({
           <span className={clsx(classes.swatch, classes.bandSwatch)} />
           Block
         </span>
+        {coloredPrefixes.map(([prefix, color]) => (
+          <span key={prefix} className={classes.legendItem}>
+            <svg
+              className={classes.swatch}
+              viewBox="0 0 10 10"
+              aria-hidden="true"
+            >
+              <rect width={10} height={10} fill={color} />
+            </svg>
+            {prefix}
+          </span>
+        ))}
         <span
           className={classes.modeSwitch}
           role="group"

@@ -4,6 +4,7 @@ import {
   occurrenceOn,
   teamsMeetingUrl,
   WEEKDAY_NAMES,
+  type Meeting,
   type MeetingSchedule,
   type Weekday
 } from './meetings';
@@ -11,10 +12,11 @@ import classes from './MeetingForm.module.css';
 
 type RepeatChoice = 'none' | 'daily' | 'weekly' | 'biweekly';
 
-/** What the form starts from: a fresh drawing, or a meeting clicked. */
+/** What the form starts from: a fresh drawing, or a time box clicked. */
 export interface MeetingDraft {
-  /** Set when editing an existing meeting. */
-  id?: number;
+  /** Set when editing an existing time box. */
+  meeting?: Meeting;
+  prefix: string;
   name: string;
   schedule: MeetingSchedule;
   /** The calendar date that was drawn on or clicked, for Skip. */
@@ -30,11 +32,12 @@ function weekdayOf(date: string): Weekday {
 }
 
 /**
- * Name, time and repeat for one meeting. Create and Save write the quick task;
- * Open in Teams only opens Teams' own form, filled in, and books nothing.
+ * Type, name, time and repeat for one time box. Create and Save write the quick
+ * task; Open in Teams only opens Teams' own form, filled in, and books nothing.
  */
 export function MeetingForm({
   draft,
+  prefixes,
   isBusy,
   onCreate,
   onSave,
@@ -42,13 +45,21 @@ export function MeetingForm({
   onClose
 }: {
   draft: MeetingDraft;
+  /** The prefixes to choose from. */
+  prefixes: string[];
   isBusy: boolean;
-  onCreate: (name: string, schedule: MeetingSchedule) => void;
-  onSave: (id: number, name: string, schedule: MeetingSchedule) => void;
-  onRemove: (id: number) => void;
+  onCreate: (prefix: string, name: string, schedule: MeetingSchedule) => void;
+  onSave: (
+    meeting: Meeting,
+    prefix: string,
+    name: string,
+    schedule: MeetingSchedule
+  ) => void;
+  onRemove: (meeting: Meeting) => void;
   onClose: () => void;
 }) {
   const initial = draft.schedule;
+  const [prefix, setPrefix] = useState(draft.prefix);
   const [name, setName] = useState(draft.name);
   const [date, setDate] = useState(
     initial.kind === 'once' ? initial.date : initial.from
@@ -88,7 +99,13 @@ export function MeetingForm({
         };
 
   const canSubmit = name.trim() !== '' && start !== '' && end !== '' && !isBusy;
-  const isEdit = draft.id !== undefined;
+  const { meeting } = draft;
+  const isEdit = meeting !== undefined;
+  const prefixOptions = prefixes.some(
+    (p) => p.toLowerCase() === draft.prefix.toLowerCase()
+  )
+    ? prefixes
+    : [draft.prefix, ...prefixes];
   const isRepeating = schedule.kind === 'repeat';
 
   const toggleWeekday = (day: Weekday) => {
@@ -102,21 +119,37 @@ export function MeetingForm({
   return (
     <form
       className={classes.form}
-      aria-label={isEdit ? 'Edit meeting' : 'New meeting'}
+      aria-label={isEdit ? 'Edit time box' : 'New time box'}
       onSubmit={(event) => {
         event.preventDefault();
         if (!canSubmit) {
           return;
         }
-        if (draft.id === undefined) {
-          onCreate(name.trim(), schedule);
+        if (meeting === undefined) {
+          onCreate(prefix, name.trim(), schedule);
         } else {
-          onSave(draft.id, name.trim(), schedule);
+          onSave(meeting, prefix, name.trim(), schedule);
         }
       }}
     >
       <label className={classes.field}>
-        Meeting
+        Type
+        <select
+          className={classes.input}
+          value={prefix}
+          onChange={(event) => {
+            setPrefix(event.target.value);
+          }}
+        >
+          {prefixOptions.map((p) => (
+            <option key={p} value={p}>
+              {p === '' ? '(none)' : p}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={classes.field}>
+        Name
         <input
           className={classes.input}
           value={name}
@@ -214,8 +247,8 @@ export function MeetingForm({
           <Button
             disabled={isBusy}
             onClick={() => {
-              if (draft.id !== undefined && schedule.kind === 'repeat') {
-                onSave(draft.id, name.trim() || draft.name, {
+              if (meeting !== undefined && schedule.kind === 'repeat') {
+                onSave(meeting, prefix, name.trim() || draft.name, {
                   ...schedule,
                   skips: [...new Set([...schedule.skips, draft.date])]
                 });
@@ -243,11 +276,15 @@ export function MeetingForm({
           <Button
             disabled={isBusy}
             onClick={() => {
-              if (draft.id !== undefined) {
-                onRemove(draft.id);
+              if (meeting !== undefined) {
+                onRemove(meeting);
               }
             }}
-            description="It did not happen: sets the task to Removed, so the timeline leaves it out. Reversible in Azure DevOps"
+            description={
+              meeting !== undefined && meeting.lineCount > 1
+                ? 'It did not happen: removes this time line from the task'
+                : 'It did not happen: sets the task to Removed, so the timeline leaves it out. Reversible in Azure DevOps'
+            }
           >
             Remove
           </Button>

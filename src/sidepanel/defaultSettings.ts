@@ -14,5 +14,6 @@ export const defaultSettings: Settings = {
   headspaceMinBlockMinutes: '',
   headspaceCoreFrom: '',
   headspaceCoreTo: '',
+  timeBoxPrefixes: [{ prefix: 'Meeting', color: '' }],
   themeOverrides: { light: {}, dark: {} }
 };

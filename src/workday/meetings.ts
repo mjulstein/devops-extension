@@ -1,13 +1,11 @@
-// Meetings: time boxes drawn on the headspace timeline, stored as quick tasks.
-//
-// A meeting's time lives in one readable line of its task's description, so it
-// survives the browser and can be read (and fixed) by a person:
+// Time boxes drawn on the headspace timeline, stored as quick tasks. Each
+// session is one readable description line, and a task may hold several:
 //
 //   Meeting: 2026-12-01 09:00–10:00
+//   Review: 2026-12-02 13:00–13:30 · notes
 //   Meeting: 09:00–09:15 · Daily from 2026-12-01 until 2027-06-30 · skip 2026-12-24
 //
-// Times are local clock times, so a repeating meeting stays at 09:00 across
-// daylight saving. Pure: no calls, no storage.
+// Times are local clock times. Pure: no calls, no storage.
 
 import { addDays, dayKey } from '@/devops/workDay';
 import type { Interval } from './headspace';
@@ -53,13 +51,24 @@ export type MeetingSchedule = ScheduleTimes &
       }
   );
 
+/** One session line of a time-box task. */
 export interface Meeting {
   id: number;
+  /** The title prefix, naming the category; empty when the title has none. */
+  prefix: string;
   name: string;
   url: string;
   schedule: MeetingSchedule;
+  /** The line as written, to edit or remove it in place. */
+  raw: string;
+  /** The line's own label and trailing note, kept on save. */
+  label: string;
+  note: string;
+  /** How many session lines the task holds. */
+  lineCount: number;
 }
 
+const LABEL = '([^:<>]{1,40}?)';
 const TIME = '(\\d{1,2}:\\d{2})\\s*[–-]\\s*(\\d{1,2}:\\d{2})';
 const DATE = '(\\d{4}-\\d{2}-\\d{2})';
 
@@ -91,13 +100,18 @@ function repeatText(repeat: Repeat): string {
   }
 }
 
-/** The description line for a schedule. */
-export function formatMeetingLine(schedule: MeetingSchedule): string {
+/** The description line for a schedule; a note follows a one-off only. */
+export function formatMeetingLine(
+  schedule: MeetingSchedule,
+  label = 'Meeting',
+  note = ''
+): string {
   const times = `${pad(schedule.start)}–${pad(schedule.end)}`;
   if (schedule.kind === 'once') {
-    return `Meeting: ${schedule.date} ${times}`;
+    const line = `${label}: ${schedule.date} ${times}`;
+    return note === '' ? line : `${line} · ${note}`;
   }
-  let line = `Meeting: ${times} · ${repeatText(schedule.repeat)} from ${schedule.from}`;
+  let line = `${label}: ${times} · ${repeatText(schedule.repeat)} from ${schedule.from}`;
   if (schedule.until) {
     line += ` until ${schedule.until}`;
   }
@@ -130,30 +144,36 @@ function descriptionText(html: string): string {
     .replace(/&amp;/g, '&');
 }
 
-/** Reads the schedule out of a task description, or null when there is none. */
-export function parseMeetingLine(description: string): MeetingSchedule | null {
-  const line = descriptionText(description)
-    .split('\n')
-    .map((l) => l.trim())
-    .find((l) => l.startsWith('Meeting:'));
-  if (!line) {
-    return null;
-  }
-  const once = new RegExp(`^Meeting:\\s*${DATE}\\s+${TIME}\\s*$`).exec(line);
+export interface TimeLine {
+  raw: string;
+  label: string;
+  note: string;
+  schedule: MeetingSchedule;
+}
+
+function parseLine(line: string): TimeLine | null {
+  const once = new RegExp(
+    `^${LABEL}:\\s*${DATE}\\s+${TIME}(?:\\s*·\\s*(.*?))?\\s*$`
+  ).exec(line);
   if (once) {
-    const [, date, start, end] = once;
+    const [, label, date, start, end, note] = once;
     return validTime(start) && validTime(end)
-      ? { kind: 'once', date, start: pad(start), end: pad(end) }
+      ? {
+          raw: line,
+          label: label.trim(),
+          note: note ?? '',
+          schedule: { kind: 'once', date, start: pad(start), end: pad(end) }
+        }
       : null;
   }
   const repeating = new RegExp(
-    `^Meeting:\\s*${TIME}\\s*·\\s*(Daily|Weekly on ([^·]+?)|Every 2 weeks on ([^·]+?))` +
+    `^${LABEL}:\\s*${TIME}\\s*·\\s*(Daily|Weekly on ([^·]+?)|Every 2 weeks on ([^·]+?))` +
       `\\s+from\\s+${DATE}(?:\\s+until\\s+${DATE})?(?:\\s*·\\s*skip\\s+(.+))?$`
   ).exec(line);
   if (!repeating) {
     return null;
   }
-  const [, start, end, pattern, weekly, biweekly, from, until, skips] =
+  const [, label, start, end, pattern, weekly, biweekly, from, until, skips] =
     repeating;
   if (!validTime(start) || !validTime(end)) {
     return null;
@@ -170,14 +190,28 @@ export function parseMeetingLine(description: string): MeetingSchedule | null {
     return null;
   }
   return {
-    kind: 'repeat',
-    start: pad(start),
-    end: pad(end),
-    repeat,
-    from,
-    until: until ?? null,
-    skips: skips ? (skips.match(/\d{4}-\d{2}-\d{2}/g) ?? []) : []
+    raw: line,
+    label: label.trim(),
+    note: '',
+    schedule: {
+      kind: 'repeat',
+      start: pad(start),
+      end: pad(end),
+      repeat,
+      from,
+      until: until ?? null,
+      skips: skips ? (skips.match(/\d{4}-\d{2}-\d{2}/g) ?? []) : []
+    }
   };
+}
+
+/** Every session line in a task description, in order. */
+export function parseTimeLines(description: string): TimeLine[] {
+  return descriptionText(description)
+    .split('\n')
+    .map((l) => l.trim())
+    .map(parseLine)
+    .filter((l): l is TimeLine => l !== null);
 }
 
 function escapeHtml(value: string): string {
@@ -187,17 +221,55 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
-/**
- * The description with its meeting line set to `line`, keeping anything else
- * written there. A description without one gets it as its first block.
- */
-export function withMeetingLine(description: string, line: string): string {
-  const block = `<div>${escapeHtml(line)}</div>`;
-  const pattern = /Meeting:[^<]*/;
-  if (pattern.test(description)) {
-    return description.replace(pattern, escapeHtml(line));
+/** The description with one more session line at the end. */
+export function addTimeLine(description: string, line: string): string {
+  return `${description}<div>${escapeHtml(line)}</div>`;
+}
+
+function findLine(description: string, raw: string): string | null {
+  for (const form of [escapeHtml(raw), raw]) {
+    if (description.includes(form)) {
+      return form;
+    }
   }
-  return block + description;
+  return null;
+}
+
+/** The description with a session line replaced, or null when it is not found. */
+export function replaceTimeLine(
+  description: string,
+  raw: string,
+  line: string
+): string | null {
+  const found = findLine(description, raw);
+  return found === null
+    ? null
+    : description.replace(found, () => escapeHtml(line));
+}
+
+/** The description without a session line, or null when it is not found. */
+export function removeTimeLine(
+  description: string,
+  raw: string
+): string | null {
+  const found = findLine(description, raw);
+  if (found === null) {
+    return null;
+  }
+  const at = description.indexOf(found);
+  const open = description.lastIndexOf('<div', at);
+  const close = description.indexOf('</div>', at);
+  const between = (from: number, to: number) =>
+    description.slice(from, to).replace(/<[^>]*>|\s/g, '') === '';
+  if (
+    open !== -1 &&
+    close !== -1 &&
+    between(open, at) &&
+    between(at + found.length, close)
+  ) {
+    return description.slice(0, open) + description.slice(close + 6);
+  }
+  return description.replace(found, '');
 }
 
 function weekdayOf(date: string): Weekday {
