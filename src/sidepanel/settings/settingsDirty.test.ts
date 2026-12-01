@@ -15,8 +15,8 @@ const SAVED: Settings = {
   workDayMinChanges: '',
   headspaceWindowMinutes: '',
   headspaceMinBlockMinutes: '',
-  headspaceDayFrom: '',
-  headspaceDayTo: '',
+  headspaceCoreFrom: '',
+  headspaceCoreTo: '',
   bookmarkFolderName: 'my-favorites',
   themeOverrides: { light: {}, dark: {} }
 };

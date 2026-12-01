@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { dayStart } from '@/devops/workDay';
+import { addDays, DAY_START_HOUR, dayStart } from '@/devops/workDay';
 import { Button } from '@/sidepanel/atoms/Button';
 import {
   buildBlocks,
-  dayFrame,
   formatMinutes,
   overlapSteps,
   peak,
@@ -31,7 +30,12 @@ const SOURCE_LABEL: Record<HeadspaceSource, string> = {
   ownPullRequest: 'Your PRs'
 };
 
-const HOUR = 3_600_000;
+/** The moment a clock hour (fractions allowed) falls at on a day's date. */
+function clockOn(key: string, hour: number): number {
+  const date = dayStart(key);
+  date.setHours(Math.floor(hour), Math.round((hour % 1) * 60), 0, 0);
+  return date.getTime();
+}
 /** SVG user units across; the svg is stretched to the row's width. */
 const WIDTH = 1000;
 const BAR_HEIGHT = 40;
@@ -53,7 +57,8 @@ export function dayTotal(
 /**
  * One row per day: stepped bars for how many windows overlap, coloured by
  * source, over a thin band marking the blocks, and the total at the end. Every
- * row shares one axis and one bar scale, so days compare at a glance.
+ * row runs 06:00 to 06:00 on one bar scale, with the core hours framed in the
+ * same place, so days compare at a glance.
  * Expanding a day gives each source a lane of its own.
  */
 export function HeadspaceTimeline({
@@ -70,22 +75,23 @@ export function HeadspaceTimeline({
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
-  // One frame for all rows, as offsets from each day's midnight.
-  let frameFrom = rule.dayFrom * HOUR;
-  let frameTo = rule.dayTo * HOUR;
+  // A fixed 24-hour axis from the day's start (06:00), the same on every row,
+  // so rows line up when stepping through days or stacked into a week.
   let scale = 1;
   for (const day of days) {
-    const midnight = dayStart(day.key).getTime();
-    const frame = dayFrame(midnight, buildBlocks(day.points, rule), rule);
-    frameFrom = Math.min(frameFrom, frame.start - midnight);
-    frameTo = Math.max(frameTo, frame.end - midnight);
     scale = Math.max(scale, peak(overlapSteps(day.points, rule)));
   }
-  const span = frameTo - frameFrom;
-  const hours: number[] = [];
-  for (let h = frameFrom; h <= frameTo; h += HOUR) {
-    hours.push(h / HOUR);
-  }
+  const hourCells = Array.from(
+    { length: 24 },
+    (_, i) => (DAY_START_HOUR + i) % 24
+  );
+  const inCore = (clock: number) => {
+    const sinceStart = (clock - DAY_START_HOUR + 24) % 24;
+    return (
+      sinceStart >= rule.coreFrom - DAY_START_HOUR &&
+      sinceStart < rule.coreTo - DAY_START_HOUR
+    );
+  };
 
   const toggle = (key: string) => {
     setExpanded((current) => {
@@ -99,8 +105,10 @@ export function HeadspaceTimeline({
     });
   };
 
-  const row = (midnight: number, lane: Lane, sub: boolean) => {
-    const x = (at: number) => ((at - midnight - frameFrom) / span) * WIDTH;
+  const row = (key: string, lane: Lane, sub: boolean) => {
+    const start = dayStart(key).getTime();
+    const span = dayStart(addDays(key, 1)).getTime() - start;
+    const x = (at: number) => ((at - start) / span) * WIDTH;
     const steps = overlapSteps(lane.points, rule);
     const blocks = buildBlocks(lane.points, rule);
     return (
@@ -111,12 +119,21 @@ export function HeadspaceTimeline({
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          {hours.map((h) => (
+          <rect
+            className={classes.core}
+            x={x(clockOn(key, rule.coreFrom))}
+            width={
+              x(clockOn(key, rule.coreTo)) - x(clockOn(key, rule.coreFrom))
+            }
+            y={0}
+            height={BAR_HEIGHT}
+          />
+          {hourCells.slice(1).map((clock, i) => (
             <line
-              key={h}
+              key={clock}
               className={classes.gridLine}
-              x1={((h * HOUR - frameFrom) / span) * WIDTH}
-              x2={((h * HOUR - frameFrom) / span) * WIDTH}
+              x1={((i + 1) / 24) * WIDTH}
+              x2={((i + 1) / 24) * WIDTH}
               y1={0}
               y2={BAR_HEIGHT}
             />
@@ -203,8 +220,11 @@ export function HeadspaceTimeline({
         <span />
         <div className={classes.axis}>
           {/* Whole hours, evenly spaced: one cell per hour, labelled at its start. */}
-          {hours.slice(0, -1).map((h) => (
-            <span key={h} className={classes.tick}>
+          {hourCells.map((h) => (
+            <span
+              key={h}
+              className={clsx(classes.tick, inCore(h) && classes.coreTick)}
+            >
               {String(h).padStart(2, '0')}
             </span>
           ))}
@@ -212,7 +232,6 @@ export function HeadspaceTimeline({
         <span />
       </div>
       {days.map((day) => {
-        const midnight = dayStart(day.key).getTime();
         const isOpen = expanded.has(day.key);
         return (
           <div key={day.key} className={classes.day}>
@@ -228,7 +247,7 @@ export function HeadspaceTimeline({
               >
                 {isOpen ? '▾' : '▸'} {day.label}
               </Button>
-              {row(midnight, { label: day.label, points: day.points }, false)}
+              {row(day.key, { label: day.label, points: day.points }, false)}
             </div>
             {isOpen &&
               SOURCES.map((source) => (
@@ -237,7 +256,7 @@ export function HeadspaceTimeline({
                     {SOURCE_LABEL[source]}
                   </span>
                   {row(
-                    midnight,
+                    day.key,
                     {
                       label: SOURCE_LABEL[source],
                       points: day.points.filter((p) => p.source === source)

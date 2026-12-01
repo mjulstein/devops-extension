@@ -58,8 +58,13 @@ adds points.
 On the dashboard, a strip above the two columns:
 
 - One row per day on screen (a joined weekend gives each of its days a row).
-- A shared axis of **07:00–19:00**, stretched only when activity falls outside it, so days
-  compare on one scale and an evening stands out by stretching the frame.
+- **A day runs 06:00 to 06:00**, everywhere on the dashboard (the list, the timeline and
+  finding a working day), so late-night work counts with the evening it belongs to. The
+  empty-window record is keyed on the day-start hour, so the switch from midnight days
+  starts it afresh.
+- Every row is the same fixed **24 hours from 06:00**, never stretched, with the **core
+  hours** (08:00–16:00 by default) framed in the same place. Stepping Back and Forward
+  shows the same area day after day, and rows can later be stacked into a week.
 - **Collapsed** (default): general activity only. Stepped bars whose height is the number
   of overlapping windows at that moment, coloured by source, over a thin band marking the
   blocks; the day's total at the row's end.
@@ -71,8 +76,8 @@ On the dashboard, a strip above the two columns:
 
 ## Settings
 
-Insights region: window minutes (15), shortest block minutes (30), frame start and end
-hours (7, 19). Empty or unusable values fall back to the defaults.
+Insights region: window minutes (15), shortest block minutes (30), core hours start and
+end (8, 16; inside the 06:00 day). Empty or unusable values fall back to the defaults.
 
 ## Deferred
 

@@ -1,6 +1,5 @@
 import {
   buildBlocks,
-  dayFrame,
   DEFAULT_RULE,
   formatMinutes,
   overlapSteps,
@@ -69,26 +68,14 @@ describe('overlapSteps', () => {
   });
 });
 
-describe('dayFrame', () => {
-  it('stretches the frame to cover an evening block', () => {
-    const midnight = 0;
-    const frame = dayFrame(
-      midnight,
-      [{ start: 21 * 60 * MIN, end: 21.5 * 60 * MIN }],
-      DEFAULT_RULE
-    );
-    expect(frame).toEqual({ start: 7 * 60 * MIN, end: 22 * 60 * MIN });
-  });
-});
-
 describe('parseRule', () => {
   it('falls back for empty and unusable values', () => {
     expect(
       parseRule({
         headspaceWindowMinutes: '',
         headspaceMinBlockMinutes: 'x',
-        headspaceDayFrom: '20',
-        headspaceDayTo: '8'
+        headspaceCoreFrom: '3',
+        headspaceCoreTo: '2'
       })
     ).toEqual(DEFAULT_RULE);
   });
@@ -98,10 +85,15 @@ describe('parseRule', () => {
       parseRule({
         headspaceWindowMinutes: '20',
         headspaceMinBlockMinutes: '0',
-        headspaceDayFrom: '6',
-        headspaceDayTo: '22'
+        headspaceCoreFrom: '9',
+        headspaceCoreTo: '17.5'
       })
-    ).toEqual({ windowMinutes: 20, minBlockMinutes: 0, dayFrom: 6, dayTo: 22 });
+    ).toEqual({
+      windowMinutes: 20,
+      minBlockMinutes: 0,
+      coreFrom: 9,
+      coreTo: 17.5
+    });
   });
 });
 

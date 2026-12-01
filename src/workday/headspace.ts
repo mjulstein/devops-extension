@@ -30,16 +30,19 @@ export interface HeadspacePoint {
 export interface HeadspaceRule {
   windowMinutes: number;
   minBlockMinutes: number;
-  /** Frame start and end, in hours of the local day. */
-  dayFrom: number;
-  dayTo: number;
+  /**
+   * Core hours, as clock hours inside the 06:00-06:00 day: a section framed
+   * on every row in the same place, so days compare as you step through them.
+   */
+  coreFrom: number;
+  coreTo: number;
 }
 
 export const DEFAULT_RULE: HeadspaceRule = {
   windowMinutes: 15,
   minBlockMinutes: 30,
-  dayFrom: 7,
-  dayTo: 19
+  coreFrom: 8,
+  coreTo: 16
 };
 
 const MINUTE = 60_000;
@@ -63,8 +66,8 @@ function parseNumber(
 export function parseRule(settings: {
   headspaceWindowMinutes: string;
   headspaceMinBlockMinutes: string;
-  headspaceDayFrom: string;
-  headspaceDayTo: string;
+  headspaceCoreFrom: string;
+  headspaceCoreTo: string;
 }): HeadspaceRule {
   const windowMinutes = parseNumber(
     settings.headspaceWindowMinutes,
@@ -78,18 +81,25 @@ export function parseRule(settings: {
     0,
     480
   );
-  // Whole hours: the axis is drawn as one even cell per hour.
-  let dayFrom = Math.floor(
-    parseNumber(settings.headspaceDayFrom, DEFAULT_RULE.dayFrom, 0, 23)
+  // Inside the day, which starts at 06:00: core hours past midnight would
+  // wrap around the row, so they are not offered.
+  let coreFrom = parseNumber(
+    settings.headspaceCoreFrom,
+    DEFAULT_RULE.coreFrom,
+    6,
+    23
   );
-  let dayTo = Math.ceil(
-    parseNumber(settings.headspaceDayTo, DEFAULT_RULE.dayTo, 1, 24)
+  let coreTo = parseNumber(
+    settings.headspaceCoreTo,
+    DEFAULT_RULE.coreTo,
+    7,
+    24
   );
-  if (dayTo <= dayFrom) {
-    dayFrom = DEFAULT_RULE.dayFrom;
-    dayTo = DEFAULT_RULE.dayTo;
+  if (coreTo <= coreFrom) {
+    coreFrom = DEFAULT_RULE.coreFrom;
+    coreTo = DEFAULT_RULE.coreTo;
   }
-  return { windowMinutes, minBlockMinutes, dayFrom, dayTo };
+  return { windowMinutes, minBlockMinutes, coreFrom, coreTo };
 }
 
 export interface Interval {
@@ -187,29 +197,6 @@ export function peak(steps: Step[]): number {
       ),
     0
   );
-}
-
-/**
- * The time a day's row spans: the rule's frame, stretched to cover anything
- * outside it. `midnight` is the local midnight the day starts at.
- */
-export function dayFrame(
-  midnight: number,
-  blocks: Interval[],
-  rule: HeadspaceRule
-): Interval {
-  const hour = 60 * MINUTE;
-  let start = midnight + rule.dayFrom * hour;
-  let end = midnight + rule.dayTo * hour;
-  for (const b of blocks) {
-    // Whole hours from midnight, so a half-hour time zone still lines up.
-    start = Math.min(
-      start,
-      midnight + Math.floor((b.start - midnight) / hour) * hour
-    );
-    end = Math.max(end, midnight + Math.ceil((b.end - midnight) / hour) * hour);
-  }
-  return { start, end };
 }
 
 /** `5 h 40 min`, `45 min`, `0 min`. */

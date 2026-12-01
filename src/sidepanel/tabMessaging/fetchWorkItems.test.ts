@@ -31,8 +31,8 @@ describe('fetchWorkItems.test.ts', () => {
         workDayMinChanges: '',
         headspaceWindowMinutes: '',
         headspaceMinBlockMinutes: '',
-        headspaceDayFrom: '',
-        headspaceDayTo: '',
+        headspaceCoreFrom: '',
+        headspaceCoreTo: '',
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },
@@ -84,8 +84,8 @@ describe('fetchWorkItems.test.ts', () => {
           workDayMinChanges: '',
           headspaceWindowMinutes: '',
           headspaceMinBlockMinutes: '',
-          headspaceDayFrom: '',
-          headspaceDayTo: '',
+          headspaceCoreFrom: '',
+          headspaceCoreTo: '',
           bookmarkFolderName: '',
           themeOverrides: { light: {}, dark: {} }
         },
@@ -116,8 +116,8 @@ describe('fetchWorkItems.test.ts', () => {
         workDayMinChanges: '',
         headspaceWindowMinutes: '',
         headspaceMinBlockMinutes: '',
-        headspaceDayFrom: '',
-        headspaceDayTo: '',
+        headspaceCoreFrom: '',
+        headspaceCoreTo: '',
         bookmarkFolderName: '',
         themeOverrides: { light: {}, dark: {} }
       },

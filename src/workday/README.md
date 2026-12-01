@@ -7,7 +7,9 @@ shows what you did on your last working day and what that day left open.
 
 A **working day** is a local-time day with at least N of your own work-item
 changes (Settings → **Insights**, default 3), so weekends, vacations and the
-odd stray comment fall away by themselves. The search starts at yesterday and
+odd stray comment fall away by themselves. A day runs from 06:00 to 06:00, so
+work after midnight counts with the evening before (`DAY_START_HOUR` in
+`src/devops/workDay.ts`). The search starts at yesterday and
 covers 15 days; **← Back** and **Forward →** step between working days, and
 Back past the last one searches the 15 days before. A working day takes the
 quiet days after it along, up to the next working day or yesterday, so a few
@@ -26,13 +28,14 @@ no working day is remembered in `chrome.storage.local` under
 - `headspace.ts` — the headspace rule, pure and source-blind: each point
   holds a window (±7.5 min by default), touching windows merge into blocks,
   a block under the minimum (30 min) is widened to it, and the blocks sum to
-  the day's headspace. Also the overlap steps behind the stacked bars and the
-  day's frame (07–19, stretched to fit). Settings → **Insights** holds all four
-  numbers.
+  the day's headspace. Also the overlap steps behind the stacked bars.
+  Settings → **Insights** holds the two minutes and the core hours.
 - `HeadspaceTimeline.tsx` + `HeadspaceTimeline.module.css` — the strip above
   the columns: a row per day with stepped bars (overlap count, coloured by
   source) over a band of blocks and the total at the end; a day expands into
-  a lane per source. All rows share one axis and one bar scale.
+  a lane per source. Every row is the same fixed 24 hours from 06:00 on one bar
+  scale, with the core hours (08–16 by default) framed in the same place, so
+  days compare as you step and can later be stacked into a week.
 - `usePullRequestDay.ts` — the user's PR activity across the days on screen
   (`FETCH_WORK_DAY_PULL_REQUESTS`, calls in
   [`src/devops/pullRequestDay.ts`](../devops/pullRequestDay.ts)): comments,

@@ -130,7 +130,9 @@ changes, reviews of others' PRs, and your own PRs, read either as opened plus
 comments or as your commits on them at their author date) into ±7.5 minutes of attention, merged into
 blocks of at least 30 minutes, and shows a row per day with the total; stacked
 bars show how much went on at once, and a day expands into a lane per source.
-The numbers are on Settings → **Insights**.
+A day runs 06:00 to 06:00, every row covers those same 24 hours, and your core
+hours (08–16 by default) are framed in the same place on each, so days line
+up as you step through them. The numbers are on Settings → **Insights**.
 
 Every page's title carries the short git sha the build came from — the popped
 out panel, the bookmark manager and the settings window all show it in their

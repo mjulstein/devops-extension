@@ -129,3 +129,16 @@
   background: var(--color-accent-surface-strong);
   border-color: var(--color-accent-border);
 }
+
+/* Core hours: framed on every row in the same place. */
+.core {
+  fill: var(--color-accent-surface);
+  stroke: var(--color-accent-border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.coreTick {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}

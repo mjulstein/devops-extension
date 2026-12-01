@@ -26,8 +26,10 @@ answers it in one look, and starts an **Insights** role for the extension.
   directly.
 - **Activity** — work item changes made by the subject user: field and state changes,
   comments, created items. Commits, PRs and page visits are out of scope.
-- **Working day** — a local-time calendar day (midnight to midnight, browser time zone)
-  with at least **N** changes by the subject user. N is a setting, default 3.
+- **Working day** — a local-time day with at least **N** changes by the subject user. N is
+  a setting, default 3. A day runs **06:00 to 06:00** (browser time zone), so work after
+  midnight counts with the evening before (introduced with the
+  [headspace timeline](./headspace-timeline.md)).
 
 ## Search
 
@@ -101,7 +103,6 @@ settings go here too.
 - Code activity (commits, PRs) as activity, which widens what the PAT is used for.
 - A changes-per-day chart over recent weeks.
 - Grouping the left column by parent.
-- A day-start hour other than midnight.
 
 ## Open questions
 

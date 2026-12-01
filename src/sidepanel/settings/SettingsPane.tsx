@@ -260,8 +260,8 @@ export function SettingsPane({
       workDayMinChanges: settings.workDayMinChanges.trim(),
       headspaceWindowMinutes: settings.headspaceWindowMinutes.trim(),
       headspaceMinBlockMinutes: settings.headspaceMinBlockMinutes.trim(),
-      headspaceDayFrom: settings.headspaceDayFrom.trim(),
-      headspaceDayTo: settings.headspaceDayTo.trim(),
+      headspaceCoreFrom: settings.headspaceCoreFrom.trim(),
+      headspaceCoreTo: settings.headspaceCoreTo.trim(),
       bookmarkFolderName: settings.bookmarkFolderName.trim(),
       themeOverrides: settings.themeOverrides
     },
@@ -619,9 +619,9 @@ export function SettingsPane({
             <p>
               Each activity holds half the window before it and half after.
               Windows that touch merge into one block, and a block shorter than
-              the shortest block is widened to it. The timeline spans the hours
-              below, stretched when activity falls outside them. Leave a field
-              empty for its default.
+              the shortest block is widened to it. Every row runs 06:00 to 06:00
+              (a day starts at 06:00), and the core hours below are framed in
+              the same place on every row. Leave a field empty for its default.
             </p>
           </SettingsHelp>
 
@@ -668,38 +668,38 @@ export function SettingsPane({
           </label>
 
           <label className={classes.fieldLabel}>
-            Timeline starts at (hour)
+            Core hours start (hour, 6–23)
             <input
               className={classes.textInput}
               type="number"
               min={0}
               inputMode="numeric"
-              placeholder={String(DEFAULT_RULE.dayFrom)}
-              value={settings.headspaceDayFrom}
+              placeholder={String(DEFAULT_RULE.coreFrom)}
+              value={settings.headspaceCoreFrom}
               onChange={(event) =>
-                onChange({ ...settings, headspaceDayFrom: event.target.value })
+                onChange({ ...settings, headspaceCoreFrom: event.target.value })
               }
             />
             <span className={classes.helperText}>
-              In force now: {parseRule(settings).dayFrom}.
+              In force now: {parseRule(settings).coreFrom}.
             </span>
           </label>
 
           <label className={classes.fieldLabel}>
-            Timeline ends at (hour)
+            Core hours end (hour, 7–24)
             <input
               className={classes.textInput}
               type="number"
               min={1}
               inputMode="numeric"
-              placeholder={String(DEFAULT_RULE.dayTo)}
-              value={settings.headspaceDayTo}
+              placeholder={String(DEFAULT_RULE.coreTo)}
+              value={settings.headspaceCoreTo}
               onChange={(event) =>
-                onChange({ ...settings, headspaceDayTo: event.target.value })
+                onChange({ ...settings, headspaceCoreTo: event.target.value })
               }
             />
             <span className={classes.helperText}>
-              In force now: {parseRule(settings).dayTo}.
+              In force now: {parseRule(settings).coreTo}.
             </span>
           </label>
         </div>

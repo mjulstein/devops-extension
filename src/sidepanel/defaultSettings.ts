@@ -12,7 +12,7 @@ export const defaultSettings: Settings = {
   workDayMinChanges: '',
   headspaceWindowMinutes: '',
   headspaceMinBlockMinutes: '',
-  headspaceDayFrom: '',
-  headspaceDayTo: '',
+  headspaceCoreFrom: '',
+  headspaceCoreTo: '',
   themeOverrides: { light: {}, dark: {} }
 };

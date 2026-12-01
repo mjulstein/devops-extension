@@ -35,8 +35,8 @@ const FIELDS_BY_TAB: Record<SavableSettingsTab, (keyof Settings)[]> = {
     'workDayMinChanges',
     'headspaceWindowMinutes',
     'headspaceMinBlockMinutes',
-    'headspaceDayFrom',
-    'headspaceDayTo'
+    'headspaceCoreFrom',
+    'headspaceCoreTo'
   ],
   maintenance: ['staleTabDays']
 };
