@@ -10,13 +10,7 @@
 // the eye was last resting on. That is the trade this surface exists to test.
 
 import './theme.css';
-import { openFavoritesPalette } from './favoritesPalette/favoritesPalette';
-import type { FaviconMap } from './favoritesPalette/faviconData';
-import type { WidenedSearchData } from './sidepanel/favoritesListing';
-import type { StarredPage } from './sidepanel/starredPages';
-import type { AppEntry } from './sidepanel/apps/appDns';
-import type { EnvContext } from './sidepanel/favoritesListing';
-import type { RecentWorkItem } from './devops/recentWorkItems';
+import { openExtensionPagePalette } from './favoritesPalette/extensionPagePalette';
 import { applyTheme, loadLastKnownTheme } from './sidepanel/theme';
 import { shouldIdleClose } from './favoritesPalette/idleClose';
 
@@ -29,40 +23,8 @@ import { shouldIdleClose } from './favoritesPalette/idleClose';
  */
 const IDLE_CLOSE_MS = 15_000;
 
-interface PaletteData {
-  favorites: StarredPage[];
-  quickTasks: StarredPage[];
-  tokens: Record<string, string>;
-  icons: FaviconMap;
-  apps: AppEntry[];
-  envContext: EnvContext;
-  recentWorkItems: RecentWorkItem[];
-}
-
-async function ask<T>(type: string, payload?: unknown): Promise<T | null> {
-  const response: { ok: boolean; result?: T } =
-    await chrome.runtime.sendMessage(
-      payload === undefined ? { type } : { type, payload }
-    );
-  return response.ok && response.result !== undefined ? response.result : null;
-}
-
 async function main(): Promise<void> {
   applyTheme(await loadLastKnownTheme());
-
-  const data = (await ask<PaletteData>('GET_FAVORITES_PALETTE_DATA')) ?? {
-    favorites: [],
-    quickTasks: [],
-    tokens: {},
-    icons: {},
-    apps: [],
-    envContext: { usage: {}, currentHost: null },
-    recentWorkItems: []
-  };
-
-  // Fetched now so the click handler has it without awaiting: see the note on
-  // onOpenSidePanel below.
-  const browsingWindowId = await ask<number>('GET_BROWSING_WINDOW_ID');
 
   let pinned = false;
   let idleTimer: number | undefined;
@@ -103,38 +65,7 @@ async function main(): Promise<void> {
     });
   }
 
-  openFavoritesPalette({
-    favorites: data.favorites,
-    quickTasks: data.quickTasks,
-    tokens: data.tokens,
-    icons: data.icons,
-    apps: data.apps,
-    envContext: data.envContext,
-    recentWorkItems: data.recentWorkItems,
-    onOpenWorkItem: (id, url) => {
-      void chrome.runtime.sendMessage({
-        type: 'OPEN_WORK_ITEM',
-        payload: { id, url }
-      });
-    },
-    onOpenAppTarget: (app, url) => {
-      void chrome.runtime.sendMessage({
-        type: 'OPEN_APP_TARGET',
-        payload: { app, url }
-      });
-    },
-    onRunCommand: (id, args) => {
-      void chrome.runtime.sendMessage({
-        type: 'RUN_QUICK_COMMAND',
-        payload: { id, args }
-      });
-    },
-    onAddAppEnvironment: (app, env, url) => {
-      void chrome.runtime.sendMessage({
-        type: 'ADD_APP_ENVIRONMENT',
-        payload: { app, env, url }
-      });
-    },
+  await openExtensionPagePalette({
     isPinned: pinned,
     onTogglePin: (next) => {
       pinned = next;
@@ -145,46 +76,6 @@ async function main(): Promise<void> {
         payload: { pinned: next }
       });
       armIdleClose();
-    },
-    searchAllBookmarks: async (term: string) =>
-      (await ask<WidenedSearchData & { icons: FaviconMap }>(
-        'SEARCH_BOOKMARKS',
-        { term }
-      )) ?? { bookmarks: [], folders: [], icons: {} },
-    onOpenSettings: () => {
-      void chrome.runtime.sendMessage({ type: 'OPEN_SETTINGS_WINDOW' });
-    },
-    onOpenSidePanel: async () => {
-      // Called here rather than in the worker because `sidePanel.open` needs a
-      // user gesture, and a runtime message does not carry this window's click
-      // into the worker — which is why routing it through the worker opened
-      // nothing at all. The window id was fetched when the palette loaded, so
-      // there is no await between the click and the call to spend the gesture.
-      try {
-        if (browsingWindowId !== null) {
-          await chrome.sidePanel.open({ windowId: browsingWindowId });
-          return true;
-        }
-      } catch {
-        // Falls through to asking the worker, which sometimes has a gesture of
-        // its own to spend.
-      }
-      const response: { ok: boolean } = await chrome.runtime.sendMessage({
-        type: 'OPEN_SIDE_PANEL'
-      });
-      return response.ok;
-    },
-    onOpenBookmarkManager: () => {
-      void chrome.runtime.sendMessage({ type: 'OPEN_BOOKMARK_MANAGER' });
-    },
-    onOpenDashboard: () => {
-      void chrome.runtime.sendMessage({ type: 'OPEN_WORK_DAY_DASHBOARD' });
-    },
-    onOpenPage: (url, newTab) => {
-      void chrome.runtime.sendMessage({
-        type: 'OPEN_STARRED_PAGE',
-        payload: { url, newTab }
-      });
     },
     // The palette is the only thing in this window, so dismissing it — by
     // Escape, by the backdrop, or by opening a row — is dismissing the window.

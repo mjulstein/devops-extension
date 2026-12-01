@@ -1,9 +1,32 @@
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { Button } from '@/sidepanel/atoms/Button';
+import { isFavoritesShortcut, isPanelShortcut } from './dashboardKeys';
+import { isReloadShortcut } from './extensionReload';
 import classes from './PanelDock.module.css';
 
 const DOCKED_KEY = 'workDayPanelDocked';
+
+/** The dashboard's own keys, passed up from the docked panel's frame. */
+function forwardDashboardKeys(event: KeyboardEvent) {
+  if (
+    isPanelShortcut(event) ||
+    isFavoritesShortcut(event) ||
+    isReloadShortcut(event)
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey
+      })
+    );
+  }
+}
 
 /**
  * The side panel docked along the dashboard's right edge: the real panel page
@@ -13,6 +36,7 @@ const DOCKED_KEY = 'workDayPanelDocked';
 export function PanelDock() {
   const [isOpen, setIsOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
+  const [isRestored, setIsRestored] = useState(false);
 
   useEffect(() => {
     void chrome.storage.local
@@ -23,17 +47,39 @@ export function PanelDock() {
           setHasOpened(true);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        setIsRestored(true);
+      });
   }, []);
 
+  useEffect(() => {
+    if (isRestored) {
+      void chrome.storage.local
+        .set({ [DOCKED_KEY]: isOpen })
+        .catch(() => undefined);
+    }
+  }, [isOpen, isRestored]);
+
   const toggle = () => {
-    const next = !isOpen;
-    setIsOpen(next);
+    setIsOpen((open) => !open);
     setHasOpened(true);
-    void chrome.storage.local
-      .set({ [DOCKED_KEY]: next })
-      .catch(() => undefined);
   };
+
+  // Ctrl+P, in place of printing the dashboard.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isPanelShortcut(event)) {
+        event.preventDefault();
+        setIsOpen((open) => !open);
+        setHasOpened(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
 
   return (
     <aside className={classes.dock}>
@@ -46,8 +92,8 @@ export function PanelDock() {
           onClick={toggle}
           description={
             isOpen
-              ? 'Close the side panel docked here'
-              : 'Open the side panel here, docked on the right'
+              ? 'Close the side panel docked here (Ctrl+P)'
+              : 'Open the side panel here, docked on the right (Ctrl+P)'
           }
         >
           {isOpen ? '⇥' : '⇤'}
@@ -59,6 +105,13 @@ export function PanelDock() {
           className={clsx(classes.frame, !isOpen && classes.hidden)}
           src={chrome.runtime.getURL('sidepanel.html')}
           title="Side panel"
+          onLoad={(event) => {
+            event.currentTarget.contentWindow?.addEventListener(
+              'keydown',
+              forwardDashboardKeys,
+              true
+            );
+          }}
         />
       )}
     </aside>

@@ -123,8 +123,9 @@ vacations are skipped. A few changes on the days after it, such as a weekend,
 are joined to that day's screen. It lists what you did to each item, what the day left
 open (items still in the state you moved them to, items created with no parent,
 handovers), and your quick tasks. **← Back** and **Forward →** step between
-working days. The button on the right edge docks the side panel inside the
-dashboard, and closes it again. A status bar along the bottom shows when the extension last
+working days. The button on the right edge, or **Ctrl+P**, docks the side
+panel inside the dashboard, and closes it again. **Ctrl+.** on the dashboard
+shows the favorites over it, without a window of their own. A status bar along the bottom shows when the extension last
 loaded and which build it runs; its **⟳ Reload extension** button (or
 **Ctrl+Shift+R**) reloads the extension rather than the page, then reopens the
 dashboard, which is how a new build is picked up. Above the loose ends, threads from the last 14 days that wait on

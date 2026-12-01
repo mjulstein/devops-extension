@@ -65,7 +65,15 @@ no working day is remembered in `chrome.storage.local` under
 - `PanelDock.tsx` — the side panel docked along the dashboard's right edge,
   opened and closed from the button on its rail: the real panel page in a
   frame, as in the panel's pop-out window, loaded on first open and kept after.
-  Whether it is open is browser-local `workDayPanelDocked`.
+  Whether it is open is browser-local `workDayPanelDocked`. Ctrl+P toggles it
+  too; the dashboard's keys pressed inside the frame are passed up to the
+  dashboard.
+- `dashboardKeys.ts` — keys that mean something only on the dashboard: Ctrl+P
+  for the docked panel, and Ctrl+. for the favorites drawn over the dashboard
+  rather than in a window. Ctrl+. is the extension's own command, which the
+  browser takes before the page, so the service worker passes it on
+  (`SHOW_FAVORITES_HERE`) when the dashboard is the window in front, and opens
+  the palette window as usual otherwise.
 - `extensionReload.ts` + `StatusBar.tsx` — the 32 px bar along the bottom of
   the dashboard: when the extension last loaded (the service worker notes it in
   session storage, which the browser clears on every load), the build sha, and

@@ -55,6 +55,7 @@ import {
 } from './devops/meetingTasks';
 import { fetchPullRequestDay } from './devops/pullRequestDay';
 import { fetchWindowActivity } from './devops/workDayApi';
+import { SHOW_FAVORITES_HERE } from './workday/dashboardKeys';
 import {
   LOADED_AT_KEY,
   REOPEN_AFTER_RELOAD_KEY
@@ -154,8 +155,41 @@ chrome.commands?.onCommand.addListener((command) => {
     return;
   }
 
-  void openFavoritesSearch();
+  void (async () => {
+    if (!(await showFavoritesOnDashboard())) {
+      await openFavoritesSearch();
+    }
+  })();
 });
+
+/**
+ * With the dashboard in front, the favorites are drawn over it rather than in a
+ * window of their own; false when it is not in front or did not answer.
+ */
+async function showFavoritesOnDashboard(): Promise<boolean> {
+  try {
+    const focused = await chrome.windows.getLastFocused({ populate: true });
+    const active = focused.tabs?.find((tab) => tab.active);
+    const dashboard = chrome.runtime.getURL(SINGLETON_WINDOWS.workDay.page);
+    if (!focused.focused || !(active?.url ?? '').startsWith(dashboard)) {
+      return false;
+    }
+    const response: { ok?: boolean } | undefined =
+      await chrome.runtime.sendMessage({ type: SHOW_FAVORITES_HERE });
+    if (response?.ok !== true) {
+      return false;
+    }
+    await recordShortcutRun({
+      opened: true,
+      delivered: true,
+      error: null,
+      surface: 'overlay'
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Opens the favorites search wherever it belongs: over an Azure DevOps page when
