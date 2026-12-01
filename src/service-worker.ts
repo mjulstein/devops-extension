@@ -997,6 +997,10 @@ type RuntimeMessage =
       payload?: undefined;
     }
   | {
+      type: 'RELOAD_AND_REOPEN';
+      payload: { name: string };
+    }
+  | {
       type: 'FETCH_WORK_DAY_ACTIVITY';
       payload: { settings: Settings; from: string; to: string };
     }
@@ -1173,6 +1177,36 @@ async function resolveLastVisitedOrg(): Promise<string | null> {
   return context?.organization ?? null;
 }
 
+function isSingletonWindowName(name: unknown): name is SingletonWindowName {
+  return typeof name === 'string' && name in SINGLETON_WINDOWS;
+}
+
+/**
+ * Closes the page's window, waits for it to be gone, then reloads; the next
+ * worker start reopens it. Done here rather than in the page, whose code stops
+ * the moment its window closes.
+ */
+async function reloadAndReopen(name: SingletonWindowName): Promise<void> {
+  await chrome.storage.local.set({ [REOPEN_AFTER_RELOAD_KEY]: name });
+  const windowIds = new Set(
+    (await findSingletonWindowTabs(name))
+      .map((tab) => tab.windowId)
+      .filter((id): id is number => id != null)
+  );
+  console.info(`[reload] closing ${windowIds.size} ${name} window(s)`);
+  await Promise.all(
+    [...windowIds].map((id) => chrome.windows.remove(id).catch(() => undefined))
+  );
+  for (let waited = 0; waited < 3000; waited += 100) {
+    if ((await findSingletonWindowTabs(name)).length === 0) {
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  console.info('[reload] reloading the extension');
+  chrome.runtime.reload();
+}
+
 /** Reopens the page that asked for the extension reload, once. */
 async function reopenAfterReload(): Promise<void> {
   const stored = await chrome.storage.local.get(REOPEN_AFTER_RELOAD_KEY);
@@ -1181,8 +1215,10 @@ async function reopenAfterReload(): Promise<void> {
     return;
   }
   await chrome.storage.local.remove(REOPEN_AFTER_RELOAD_KEY);
-  if (typeof name === 'string' && name in SINGLETON_WINDOWS) {
-    await openSingletonWindow(name as SingletonWindowName);
+  console.info('[reload] reopen note found', name);
+  if (isSingletonWindowName(name)) {
+    await openSingletonWindow(name);
+    console.info(`[reload] reopened ${name}`);
   }
 }
 
@@ -1197,7 +1233,9 @@ async function markLoaded(): Promise<void> {
 // Every worker start, not onInstalled: whether that fires for a reload is up
 // to the browser, and the reopen note is one-shot anyway.
 void markLoaded().catch(() => undefined);
-void reopenAfterReload().catch(() => undefined);
+void reopenAfterReload().catch((error: unknown) => {
+  console.warn('[reload] could not reopen', error);
+});
 
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
@@ -1398,6 +1436,20 @@ chrome.runtime.onMessage.addListener(
           sendResponse({ ok: false, error: error.message })
         );
       return true;
+    }
+
+    if (message.type === 'RELOAD_AND_REOPEN') {
+      const { name } = message.payload;
+      if (!isSingletonWindowName(name)) {
+        sendResponse({ ok: false, error: `No window named ${name}.` });
+        return false;
+      }
+      // Answered first: the page asking is about to be closed.
+      sendResponse({ ok: true, result: null });
+      void reloadAndReopen(name).catch((error: unknown) => {
+        console.warn('[reload] could not reload', error);
+      });
+      return false;
     }
 
     if (message.type === 'OPEN_WORK_DAY_DASHBOARD') {

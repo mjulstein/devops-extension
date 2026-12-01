@@ -70,8 +70,10 @@ no working day is remembered in `chrome.storage.local` under
   the dashboard: when the extension last loaded (the service worker notes it in
   session storage, which the browser clears on every load), the build sha, and
   **⟳ Reload extension**. That button and Ctrl+Shift+R reload the whole
-  extension rather than the page, so a fresh build is picked up; the service
-  worker reopens the dashboard once it is back.
+  extension rather than the page, so a fresh build is picked up. The page only
+  asks (`RELOAD_AND_REOPEN`); the service worker leaves a note in storage,
+  closes the dashboard and waits for it to be gone, reloads, and reopens it on
+  its next start, so no closing window is mistaken for the one to raise.
 - `timeBoxPrefixes.ts` — a time box's type is its title prefix (before the
   first colon); the `timeBoxPrefixes` setting gives each a colour, and
   prefixes used in titles but not listed are suggested.

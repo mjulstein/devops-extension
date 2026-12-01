@@ -1,6 +1,6 @@
 // Reloading the whole extension from the dashboard (its status bar, or
-// Ctrl+Shift+R), so a fresh build is picked up; the service worker reopens the
-// dashboard once it is back.
+// Ctrl+Shift+R), so a fresh build is picked up. The service worker closes the
+// dashboard, reloads, and reopens it on its next start from a note in storage.
 
 export const REOPEN_AFTER_RELOAD_KEY = 'reopenAfterReload';
 /** Session storage, which the browser clears whenever the extension loads. */
@@ -20,13 +20,14 @@ export function isReloadShortcut(event: ShortcutKey): boolean {
   );
 }
 
-/** Reloads the extension, asking the worker to reopen `reopen` afterwards. */
+/**
+ * Asks the worker to close this window, reload the extension and reopen it; the
+ * page cannot do it itself, since its code stops when its window closes.
+ */
 export function reloadExtension(reopen: string): void {
-  void chrome.storage.local
-    .set({ [REOPEN_AFTER_RELOAD_KEY]: reopen })
-    .finally(() => {
-      chrome.runtime.reload();
-    });
+  void chrome.runtime
+    .sendMessage({ type: 'RELOAD_AND_REOPEN', payload: { name: reopen } })
+    .catch(() => undefined);
 }
 
 /** Reloads the extension on the shortcut; returns the listener's remover. */
