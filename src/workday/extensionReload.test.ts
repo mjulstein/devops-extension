@@ -1,4 +1,4 @@
-import { isReloadShortcut } from './reloadShortcut';
+import { describeLoadedAt, isReloadShortcut } from './extensionReload';
 
 const key = (overrides: Partial<KeyboardEvent>) =>
   ({
@@ -21,5 +21,21 @@ describe('isReloadShortcut', () => {
     expect(isReloadShortcut(key({ ctrlKey: false }))).toBe(false);
     expect(isReloadShortcut(key({ altKey: true }))).toBe(false);
     expect(isReloadShortcut(key({ key: 'T' }))).toBe(false);
+  });
+});
+
+describe('describeLoadedAt', () => {
+  const now = new Date(2026, 11, 1, 14, 0).getTime();
+
+  it('names today and yesterday, and dates anything older', () => {
+    expect(describeLoadedAt(new Date(2026, 11, 1, 9, 5).getTime(), now)).toBe(
+      'today 09:05'
+    );
+    expect(
+      describeLoadedAt(new Date(2026, 10, 30, 23, 59).getTime(), now)
+    ).toBe('yesterday 23:59');
+    expect(describeLoadedAt(new Date(2026, 10, 28, 8, 0).getTime(), now)).toBe(
+      '28 Nov 08:00'
+    );
   });
 });

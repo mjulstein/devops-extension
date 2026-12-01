@@ -23,6 +23,8 @@ import { useMeetings } from './useMeetings';
 import { MeetingForm, type MeetingDraft } from './MeetingForm';
 import { calendarDateOf, clockOf, meetingsOnDay } from './meetings';
 import { parseIcs } from './icsImport';
+import { StatusBar } from './StatusBar';
+import { PanelDock } from './PanelDock';
 import {
   colorFor,
   DEFAULT_TIME_BOX_PREFIXES,
@@ -313,260 +315,279 @@ export function WorkDayApp() {
         }
       }}
     >
-      <header className={classes.header}>
-        <Button
-          onClick={workDay.back}
-          disabled={workDay.isLoading}
-          description={
-            workDay.isToday
-              ? 'Your last working day'
-              : 'The working day before this one'
-          }
-        >
-          ← Back
-        </Button>
-        <div className={classes.heading}>
-          {workDay.day ? (
-            <>
-              <h1 className={classes.title}>
-                {workDay.isToday
-                  ? `Today, ${formatDay(workDay.day)}`
-                  : lastChangeDay && lastChangeDay !== workDay.day
-                    ? `${formatDay(workDay.day)} – ${formatDay(lastChangeDay)}`
-                    : formatDay(workDay.day)}
-              </h1>
-              <p className={classes.context}>
-                {plural(changeCount, 'change', 'changes')} across{' '}
-                {plural(summaries.length, 'item', 'items')} by {subject} ·{' '}
-                {formatMinutes(headspace)} of headspace
-                {pullRequests.isLoading && ' (reading pull requests…)'} · a
-                working day has at least {workDay.minChanges} changes
-              </p>
-            </>
-          ) : workDay.emptyWindow ? (
-            <>
-              <h1 className={classes.title}>No working day found</h1>
-              <p className={classes.context}>
-                No day with at least {workDay.minChanges} changes by {subject}{' '}
-                between {formatDay(workDay.emptyWindow.from)} and{' '}
-                {formatDay(workDay.emptyWindow.to)}. Back searches the 15 days
-                before.
-              </p>
-            </>
-          ) : (
-            <h1 className={classes.title}>
-              {workDay.isLoading ? 'Looking for your last working day…' : ''}
-            </h1>
-          )}
-          {workDay.error && <p className={classes.error}>{workDay.error}</p>}
-          {pullRequests.error && (
-            <p className={classes.error}>{pullRequests.error}</p>
-          )}
-        </div>
-        <Button
-          onClick={workDay.forward}
-          disabled={workDay.isLoading || !workDay.canGoForward}
-          description="The working day after this one"
-        >
-          Forward →
-        </Button>
-      </header>
+      <div className={classes.body}>
+        <div className={classes.content}>
+          <header className={classes.header}>
+            <Button
+              onClick={workDay.back}
+              disabled={workDay.isLoading}
+              description={
+                workDay.isToday
+                  ? 'Your last working day'
+                  : 'The working day before this one'
+              }
+            >
+              ← Back
+            </Button>
+            <div className={classes.heading}>
+              {workDay.day ? (
+                <>
+                  <h1 className={classes.title}>
+                    {workDay.isToday
+                      ? `Today, ${formatDay(workDay.day)}`
+                      : lastChangeDay && lastChangeDay !== workDay.day
+                        ? `${formatDay(workDay.day)} – ${formatDay(lastChangeDay)}`
+                        : formatDay(workDay.day)}
+                  </h1>
+                  <p className={classes.context}>
+                    {plural(changeCount, 'change', 'changes')} across{' '}
+                    {plural(summaries.length, 'item', 'items')} by {subject} ·{' '}
+                    {formatMinutes(headspace)} of headspace
+                    {pullRequests.isLoading && ' (reading pull requests…)'} · a
+                    working day has at least {workDay.minChanges} changes
+                  </p>
+                </>
+              ) : workDay.emptyWindow ? (
+                <>
+                  <h1 className={classes.title}>No working day found</h1>
+                  <p className={classes.context}>
+                    No day with at least {workDay.minChanges} changes by{' '}
+                    {subject} between {formatDay(workDay.emptyWindow.from)} and{' '}
+                    {formatDay(workDay.emptyWindow.to)}. Back searches the 15
+                    days before.
+                  </p>
+                </>
+              ) : (
+                <h1 className={classes.title}>
+                  {workDay.isLoading
+                    ? 'Looking for your last working day…'
+                    : ''}
+                </h1>
+              )}
+              {workDay.error && (
+                <p className={classes.error}>{workDay.error}</p>
+              )}
+              {pullRequests.error && (
+                <p className={classes.error}>{pullRequests.error}</p>
+              )}
+            </div>
+            <Button
+              onClick={workDay.forward}
+              disabled={workDay.isLoading || !workDay.canGoForward}
+              description="The working day after this one"
+            >
+              Forward →
+            </Button>
+          </header>
 
-      {timelineDays.length > 0 && (
-        <HeadspaceTimeline
-          days={timelineDays}
-          rule={rule}
-          mode={mode}
-          onModeChange={setMode}
-          onDraw={
-            canStoreMeetings
-              ? (_key, interval) => {
-                  setDraft(draftFor(interval, newPrefix));
-                }
-              : undefined
-          }
-          colorOf={(prefix) => colorFor(prefixes, prefix)}
-          onSelectMeeting={(occurrence) => {
-            setDraft({
-              meeting: occurrence.meeting,
-              prefix: occurrence.meeting.prefix,
-              name: occurrence.meeting.name,
-              joinUrl: occurrence.meeting.joinUrl,
-              schedule: occurrence.meeting.schedule,
-              date: occurrence.date
-            });
-          }}
-        />
-      )}
-      <div className={classes.meetingBar}>
-        {canStoreMeetings ? (
-          <>
-            <span className={classes.note}>
-              Drag across a day to draw a time box, or drop a meeting’s .ics
-              file; click one to edit it.
-            </span>
-            {workDay.day && !draft && (
-              <Button
-                onClick={() => {
-                  setDraft(
-                    draftFor(defaultMeeting(workDay.day ?? '', rule), newPrefix)
-                  );
-                }}
-                description="Add a time box on the working day without drawing it"
-              >
-                + Time box
-              </Button>
-            )}
-            {!draft && (
-              <Button
-                onClick={() => {
-                  fileInputRef.current?.click();
-                }}
-                description="Fill in a time box from a meeting's calendar file (.ics); dropping one on the page does the same"
-              >
-                Import .ics
-              </Button>
-            )}
-            <input
-              ref={fileInputRef}
-              className={classes.hidden}
-              type="file"
-              accept=".ics,text/calendar"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(event) => {
-                void importFile(event.target.files?.[0]);
-                event.target.value = '';
+          {timelineDays.length > 0 && (
+            <HeadspaceTimeline
+              days={timelineDays}
+              rule={rule}
+              mode={mode}
+              onModeChange={setMode}
+              onDraw={
+                canStoreMeetings
+                  ? (_key, interval) => {
+                      setDraft(draftFor(interval, newPrefix));
+                    }
+                  : undefined
+              }
+              colorOf={(prefix) => colorFor(prefixes, prefix)}
+              onSelectMeeting={(occurrence) => {
+                setDraft({
+                  meeting: occurrence.meeting,
+                  prefix: occurrence.meeting.prefix,
+                  name: occurrence.meeting.name,
+                  joinUrl: occurrence.meeting.joinUrl,
+                  schedule: occurrence.meeting.schedule,
+                  date: occurrence.date
+                });
               }}
             />
-          </>
-        ) : (
-          <span className={classes.note}>
-            Set a quick-task parent in Settings to keep time boxes.
-          </span>
-        )}
-        {meetings.unreadable > 0 && (
-          <span className={classes.note}>
-            {plural(
-              meetings.unreadable,
-              'time-box task has',
-              'time-box tasks have'
-            )}{' '}
-            a time line that could not be read.
-          </span>
-        )}
-        {importError && <span className={classes.error}>{importError}</span>}
-        {meetings.error && (
-          <span className={classes.error}>{meetings.error}</span>
-        )}
-      </div>
-      {draft && (
-        <MeetingForm
-          key={`${String(draft.meeting?.id ?? 'new')}-${draft.date}-${draft.schedule.start}`}
-          draft={draft}
-          prefixes={prefixes.map((p) => p.prefix)}
-          isBusy={meetings.isBusy}
-          onCreate={(prefix, name, schedule) => {
-            void meetings
-              .create(prefix, name, schedule, draft.joinUrl ?? null)
-              .then(afterMeetingChange);
-          }}
-          onSave={(meeting, prefix, name, schedule) => {
-            void meetings
-              .save(meeting, prefix, name, schedule)
-              .then(afterMeetingChange);
-          }}
-          onRemove={(meeting) => {
-            void meetings.remove(meeting).then(afterMeetingChange);
-          }}
-          onClose={() => {
-            setDraft(null);
-          }}
-        />
-      )}
-
-      <main className={classes.columns}>
-        <section className={classes.column} aria-label="What was done">
-          <h2 className={classes.sectionTitle}>What was done</h2>
-          <div role="list">
-            {summaries.map((summary) =>
-              rowFor(summary.id, summary.actions.join(', '))
+          )}
+          <div className={classes.meetingBar}>
+            {canStoreMeetings ? (
+              <>
+                <span className={classes.note}>
+                  Drag across a day to draw a time box, or drop a meeting’s .ics
+                  file; click one to edit it.
+                </span>
+                {workDay.day && !draft && (
+                  <Button
+                    onClick={() => {
+                      setDraft(
+                        draftFor(
+                          defaultMeeting(workDay.day ?? '', rule),
+                          newPrefix
+                        )
+                      );
+                    }}
+                    description="Add a time box on the working day without drawing it"
+                  >
+                    + Time box
+                  </Button>
+                )}
+                {!draft && (
+                  <Button
+                    onClick={() => {
+                      fileInputRef.current?.click();
+                    }}
+                    description="Fill in a time box from a meeting's calendar file (.ics); dropping one on the page does the same"
+                  >
+                    Import .ics
+                  </Button>
+                )}
+                <input
+                  ref={fileInputRef}
+                  className={classes.hidden}
+                  type="file"
+                  accept=".ics,text/calendar"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onChange={(event) => {
+                    void importFile(event.target.files?.[0]);
+                    event.target.value = '';
+                  }}
+                />
+              </>
+            ) : (
+              <span className={classes.note}>
+                Set a quick-task parent in Settings to keep time boxes.
+              </span>
+            )}
+            {meetings.unreadable > 0 && (
+              <span className={classes.note}>
+                {plural(
+                  meetings.unreadable,
+                  'time-box task has',
+                  'time-box tasks have'
+                )}{' '}
+                a time line that could not be read.
+              </span>
+            )}
+            {importError && (
+              <span className={classes.error}>{importError}</span>
+            )}
+            {meetings.error && (
+              <span className={classes.error}>{meetings.error}</span>
             )}
           </div>
-          <PullRequestGroup
-            title="Your PRs"
-            items={pullRequests.items.filter((pr) => pr.ownedByMe)}
-            mode={mode}
-          />
-          <PullRequestGroup
-            title="Reviewed"
-            items={pullRequests.items.filter((pr) => !pr.ownedByMe)}
-            mode={mode}
-          />
-        </section>
-
-        <div className={classes.right}>
-          <section className={classes.column} aria-label="Loose ends">
-            <h2 className={classes.sectionTitle}>Loose ends</h2>
-            {replies.error && <p className={classes.error}>{replies.error}</p>}
-            {replies.isLoading && (
-              <p className={classes.note}>Reading recent threads…</p>
-            )}
-            <LooseEndGroup title="Mentioned you, no answer yet">
-              {replies.mentions.map(replyRow)}
-            </LooseEndGroup>
-            <LooseEndGroup title="Replied to you (last 14 days)">
-              {replies.replies.map(replyRow)}
-            </LooseEndGroup>
-            <LooseEndGroup title="Still in the state you moved them to">
-              {looseEnds.stillInState.map((id) => rowFor(id, undefined, true))}
-            </LooseEndGroup>
-            <LooseEndGroup title="Created with no parent">
-              {looseEnds.createdWithoutParent.map((id) =>
-                rowFor(id, undefined, true)
-              )}
-            </LooseEndGroup>
-            <LooseEndGroup title="Handed over">
-              {looseEnds.handedOver.map((id) =>
-                rowFor(id, workDay.items.get(id)?.assignedTo, true)
-              )}
-            </LooseEndGroup>
-          </section>
-
-          <section className={classes.column} aria-label="Quick tasks">
-            <h2 className={classes.sectionTitle}>Quick tasks</h2>
-            {quick.error && <p className={classes.error}>{quick.error}</p>}
-            {quick.noteUrl && (
-              <p className={classes.draftLink}>
-                Description will link to {quick.noteUrl}{' '}
-                <Button
-                  onClick={quick.dropNoteUrl}
-                  description="Create the task without this link"
-                >
-                  ✕
-                </Button>
-              </p>
-            )}
-            <QuickTaskList
-              items={quick.items}
-              pinnedIds={quick.pinnedIds}
-              parentId={quick.parentId}
-              title={quick.title}
-              isActionDisabled={quick.isBusy}
-              linkExternal
-              onTitleChange={quick.setTitle}
-              onCreate={quick.onCreate}
-              // There is no page behind this window to name a task after, so
-              // an empty title creates nothing rather than "Last working day".
-              onCreateFromPage={() => Promise.resolve()}
-              canCreateFromPage={quick.parentId !== null}
-              onTogglePin={quick.onTogglePin}
-              archiveId={quick.archiveId}
-              onArchive={quick.onArchive}
+          {draft && (
+            <MeetingForm
+              key={`${String(draft.meeting?.id ?? 'new')}-${draft.date}-${draft.schedule.start}`}
+              draft={draft}
+              prefixes={prefixes.map((p) => p.prefix)}
+              isBusy={meetings.isBusy}
+              onCreate={(prefix, name, schedule) => {
+                void meetings
+                  .create(prefix, name, schedule, draft.joinUrl ?? null)
+                  .then(afterMeetingChange);
+              }}
+              onSave={(meeting, prefix, name, schedule) => {
+                void meetings
+                  .save(meeting, prefix, name, schedule)
+                  .then(afterMeetingChange);
+              }}
+              onRemove={(meeting) => {
+                void meetings.remove(meeting).then(afterMeetingChange);
+              }}
+              onClose={() => {
+                setDraft(null);
+              }}
             />
-          </section>
+          )}
+
+          <main className={classes.columns}>
+            <section className={classes.column} aria-label="What was done">
+              <h2 className={classes.sectionTitle}>What was done</h2>
+              <div role="list">
+                {summaries.map((summary) =>
+                  rowFor(summary.id, summary.actions.join(', '))
+                )}
+              </div>
+              <PullRequestGroup
+                title="Your PRs"
+                items={pullRequests.items.filter((pr) => pr.ownedByMe)}
+                mode={mode}
+              />
+              <PullRequestGroup
+                title="Reviewed"
+                items={pullRequests.items.filter((pr) => !pr.ownedByMe)}
+                mode={mode}
+              />
+            </section>
+
+            <div className={classes.right}>
+              <section className={classes.column} aria-label="Loose ends">
+                <h2 className={classes.sectionTitle}>Loose ends</h2>
+                {replies.error && (
+                  <p className={classes.error}>{replies.error}</p>
+                )}
+                {replies.isLoading && (
+                  <p className={classes.note}>Reading recent threads…</p>
+                )}
+                <LooseEndGroup title="Mentioned you, no answer yet">
+                  {replies.mentions.map(replyRow)}
+                </LooseEndGroup>
+                <LooseEndGroup title="Replied to you (last 14 days)">
+                  {replies.replies.map(replyRow)}
+                </LooseEndGroup>
+                <LooseEndGroup title="Still in the state you moved them to">
+                  {looseEnds.stillInState.map((id) =>
+                    rowFor(id, undefined, true)
+                  )}
+                </LooseEndGroup>
+                <LooseEndGroup title="Created with no parent">
+                  {looseEnds.createdWithoutParent.map((id) =>
+                    rowFor(id, undefined, true)
+                  )}
+                </LooseEndGroup>
+                <LooseEndGroup title="Handed over">
+                  {looseEnds.handedOver.map((id) =>
+                    rowFor(id, workDay.items.get(id)?.assignedTo, true)
+                  )}
+                </LooseEndGroup>
+              </section>
+
+              <section className={classes.column} aria-label="Quick tasks">
+                <h2 className={classes.sectionTitle}>Quick tasks</h2>
+                {quick.error && <p className={classes.error}>{quick.error}</p>}
+                {quick.noteUrl && (
+                  <p className={classes.draftLink}>
+                    Description will link to {quick.noteUrl}{' '}
+                    <Button
+                      onClick={quick.dropNoteUrl}
+                      description="Create the task without this link"
+                    >
+                      ✕
+                    </Button>
+                  </p>
+                )}
+                <QuickTaskList
+                  items={quick.items}
+                  pinnedIds={quick.pinnedIds}
+                  parentId={quick.parentId}
+                  title={quick.title}
+                  isActionDisabled={quick.isBusy}
+                  linkExternal
+                  onTitleChange={quick.setTitle}
+                  onCreate={quick.onCreate}
+                  // There is no page behind this window to name a task after, so
+                  // an empty title creates nothing rather than "Last working day".
+                  onCreateFromPage={() => Promise.resolve()}
+                  canCreateFromPage={quick.parentId !== null}
+                  onTogglePin={quick.onTogglePin}
+                  archiveId={quick.archiveId}
+                  onArchive={quick.onArchive}
+                />
+              </section>
+            </div>
+          </main>
         </div>
-      </main>
+        <PanelDock />
+      </div>
+      <StatusBar />
     </div>
   );
 }

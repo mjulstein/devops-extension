@@ -54,7 +54,10 @@ import {
 } from './devops/meetingTasks';
 import { fetchPullRequestDay } from './devops/pullRequestDay';
 import { fetchWindowActivity } from './devops/workDayApi';
-import { REOPEN_AFTER_RELOAD_KEY } from './workday/reloadShortcut';
+import {
+  LOADED_AT_KEY,
+  REOPEN_AFTER_RELOAD_KEY
+} from './workday/extensionReload';
 import {
   carryPathAcrossEnvironments,
   isSamePage,
@@ -1182,10 +1185,22 @@ async function reopenAfterReload(): Promise<void> {
   }
 }
 
+/** Notes when the extension loaded; session storage is empty only then. */
+async function markLoaded(): Promise<void> {
+  const stored = await chrome.storage.session.get(LOADED_AT_KEY);
+  if (typeof stored[LOADED_AT_KEY] !== 'number') {
+    await chrome.storage.session.set({ [LOADED_AT_KEY]: Date.now() });
+  }
+}
+
+// Every worker start, not onInstalled: whether that fires for a reload is up
+// to the browser, and the reopen note is one-shot anyway.
+void markLoaded().catch(() => undefined);
+void reopenAfterReload().catch(() => undefined);
+
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
   void seedLastVisitedFromActiveTab();
-  void reopenAfterReload().catch(() => undefined);
 });
 
 chrome.runtime.onStartup.addListener(() => {

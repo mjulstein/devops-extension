@@ -62,7 +62,14 @@ no working day is remembered in `chrome.storage.local` under
   else comes in as a one-off), and the Teams join link. Dropping a file on
   the dashboard or **Import .ics** opens the form filled in; **Create**
   writes it, with the join link as a description block.
-- `reloadShortcut.ts` — Ctrl+Shift+R on the dashboard reloads the whole
+- `PanelDock.tsx` — the side panel docked along the dashboard's right edge,
+  opened and closed from the button on its rail: the real panel page in a
+  frame, as in the panel's pop-out window, loaded on first open and kept after.
+  Whether it is open is browser-local `workDayPanelDocked`.
+- `extensionReload.ts` + `StatusBar.tsx` — the 32 px bar along the bottom of
+  the dashboard: when the extension last loaded (the service worker notes it in
+  session storage, which the browser clears on every load), the build sha, and
+  **⟳ Reload extension**. That button and Ctrl+Shift+R reload the whole
   extension rather than the page, so a fresh build is picked up; the service
   worker reopens the dashboard once it is back.
 - `timeBoxPrefixes.ts` — a time box's type is its title prefix (before the

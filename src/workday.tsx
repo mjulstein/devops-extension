@@ -1,7 +1,7 @@
 import './theme.css';
 import { createRoot } from 'react-dom/client';
 import { WorkDayApp } from './workday/WorkDayApp';
-import { listenForReloadShortcut } from './workday/reloadShortcut';
+import { listenForReloadShortcut } from './workday/extensionReload';
 
 const container = document.getElementById('app');
 

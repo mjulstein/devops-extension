@@ -123,8 +123,11 @@ vacations are skipped. A few changes on the days after it, such as a weekend,
 are joined to that day's screen. It lists what you did to each item, what the day left
 open (items still in the state you moved them to, items created with no parent,
 handovers), and your quick tasks. **← Back** and **Forward →** step between
-working days. **Ctrl+Shift+R** on the dashboard reloads the extension rather
-than the page, then reopens the dashboard, which is how a new build is picked up. Above the loose ends, threads from the last 14 days that wait on
+working days. The button on the right edge docks the side panel inside the
+dashboard, and closes it again. A status bar along the bottom shows when the extension last
+loaded and which build it runs; its **⟳ Reload extension** button (or
+**Ctrl+Shift+R**) reloads the extension rather than the page, then reopens the
+dashboard, which is how a new build is picked up. Above the loose ends, threads from the last 14 days that wait on
 you: unanswered @mentions (highlighted, first) and work item or pull request
 discussions where someone wrote after you. **✓ Seen** hides one until it moves
 again. A **headspace timeline** across the top turns every activity (work item
