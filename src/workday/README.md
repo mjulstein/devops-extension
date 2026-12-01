@@ -62,6 +62,9 @@ no working day is remembered in `chrome.storage.local` under
   else comes in as a one-off), and the Teams join link. Dropping a file on
   the dashboard or **Import .ics** opens the form filled in; **Create**
   writes it, with the join link as a description block.
+- `reloadShortcut.ts` — Ctrl+Shift+R on the dashboard reloads the whole
+  extension rather than the page, so a fresh build is picked up; the service
+  worker reopens the dashboard once it is back.
 - `timeBoxPrefixes.ts` — a time box's type is its title prefix (before the
   first colon); the `timeBoxPrefixes` setting gives each a colour, and
   prefixes used in titles but not listed are suggested.

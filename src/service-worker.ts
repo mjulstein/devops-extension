@@ -54,6 +54,7 @@ import {
 } from './devops/meetingTasks';
 import { fetchPullRequestDay } from './devops/pullRequestDay';
 import { fetchWindowActivity } from './devops/workDayApi';
+import { REOPEN_AFTER_RELOAD_KEY } from './workday/reloadShortcut';
 import {
   carryPathAcrossEnvironments,
   isSamePage,
@@ -1168,9 +1169,23 @@ async function resolveLastVisitedOrg(): Promise<string | null> {
   return context?.organization ?? null;
 }
 
+/** Reopens the page that asked for the extension reload, once. */
+async function reopenAfterReload(): Promise<void> {
+  const stored = await chrome.storage.local.get(REOPEN_AFTER_RELOAD_KEY);
+  const name: unknown = stored[REOPEN_AFTER_RELOAD_KEY];
+  if (name === undefined) {
+    return;
+  }
+  await chrome.storage.local.remove(REOPEN_AFTER_RELOAD_KEY);
+  if (typeof name === 'string' && name in SINGLETON_WINDOWS) {
+    await openSingletonWindow(name as SingletonWindowName);
+  }
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
   void seedLastVisitedFromActiveTab();
+  void reopenAfterReload().catch(() => undefined);
 });
 
 chrome.runtime.onStartup.addListener(() => {
