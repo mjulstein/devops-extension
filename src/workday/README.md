@@ -86,8 +86,8 @@ no working day is remembered in `chrome.storage.local` under
   clicked and **Skip** shows only on a repeating one. **Open item** on every
   saved one, **Join** when the task holds a Teams link (`l/meetup-join` or
   `/meet/`); a `Meeting` with no Teams link offers **Open in Outlook**,
-  Outlook on the web's new-event form filled in (`outlookEventUrl`), which
-  saves nothing itself; **Remove** sets the whole task to Removed.
+  Outlook on the web's calendar on that day (`outlookDayUrl`; the invite
+  carries no id Outlook can open the event by); **Remove** sets the whole task to Removed.
 - `dashboardKeys.ts` — keys that mean something only on the dashboard: Ctrl+P
   for the docked panel, and Ctrl+. for the favorites drawn over the dashboard
   rather than in a window. Ctrl+. is the extension's own command, which the

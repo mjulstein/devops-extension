@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/sidepanel/atoms/Button';
 import {
   occurrenceOn,
-  outlookEventUrl,
+  outlookDayUrl,
   teamsMeetingUrl,
   WEEKDAY_NAMES,
   type Meeting,
@@ -400,13 +400,12 @@ export function MeetingForm({
               const selected = rows.find((row) => row.key === selectedKey);
               const schedule = selected ? scheduleOfRow(selected) : newSchedule;
               openInBrowsingWindow(
-                outlookEventUrl(
-                  name.trim(),
+                outlookDayUrl(
                   occurrenceOn(schedule, selected ? draft.date : date)
                 )
               );
             }}
-            description="Open Outlook's own new-event form with this name and time. Nothing is saved until you save it there"
+            description="Open Outlook's calendar on this meeting's day"
           >
             Open in Outlook
           </Button>

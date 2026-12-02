@@ -1,5 +1,5 @@
 import { formatMinutes, minutesOf } from './TimeLinesList';
-import { joinUrlIn, outlookEventUrl } from './meetings';
+import { joinUrlIn, outlookDayUrl } from './meetings';
 
 describe('time line lengths', () => {
   it('counts minutes, an end before the start running past midnight', () => {
@@ -21,19 +21,21 @@ describe('joinUrlIn', () => {
     );
     expect(joinUrlIn('https://example.com/meet/1')).toBeNull();
   });
+
+  it('reads a link wrapped and encoded by a mail filter', () => {
+    const wrapped =
+      'https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fteams.microsoft.com%2Fl%2Fmeetup-join%2F19%253ameeting_x%2540thread.v2%2F0&data=1';
+    expect(joinUrlIn(`Join: <${wrapped}>`)).toBe(
+      'https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0'
+    );
+  });
 });
 
-describe('outlookEventUrl', () => {
-  it('fills in subject, start and end', () => {
-    const url = new URL(
-      outlookEventUrl('Sync', {
-        start: Date.UTC(2026, 11, 2, 9),
-        end: Date.UTC(2026, 11, 2, 10)
-      })
+describe('outlookDayUrl', () => {
+  it('opens the calendar on the local day of the start', () => {
+    const start = new Date(2026, 11, 2, 9).getTime();
+    expect(outlookDayUrl({ start, end: start + 3_600_000 })).toBe(
+      'https://outlook.office.com/calendar/view/day/2026/12/2'
     );
-    expect(url.pathname).toBe('/calendar/deeplink/compose');
-    expect(url.searchParams.get('subject')).toBe('Sync');
-    expect(url.searchParams.get('startdt')).toBe('2026-12-02T09:00:00.000Z');
-    expect(url.searchParams.get('enddt')).toBe('2026-12-02T10:00:00.000Z');
   });
 });

@@ -229,7 +229,22 @@ export const JOIN_URL =
 
 /** The first Teams join link in a text or description. */
 export function joinUrlIn(text: string): string | null {
-  return JOIN_URL.exec(text)?.[0].replace(/&amp;/g, '&') ?? null;
+  const plain = JOIN_URL.exec(text)?.[0];
+  if (plain) {
+    return plain.replace(/&amp;/g, '&');
+  }
+  // Mail filters wrap links, encoded, in a redirect (Safe Links and the like).
+  for (const [encoded] of text.matchAll(/https?%3A%2F%2F[^\s"<>&]+/gi)) {
+    try {
+      const found = JOIN_URL.exec(decodeURIComponent(encoded))?.[0];
+      if (found) {
+        return found;
+      }
+    } catch {
+      // not decodable; keep looking
+    }
+  }
+  return null;
 }
 
 /** A description block linking to a meeting's join page. */
@@ -417,12 +432,8 @@ export function teamsMeetingUrl(name: string, interval: Interval): string {
   return `https://teams.microsoft.com/l/meeting/new?${params.toString()}`;
 }
 
-/** Outlook on the web's new-event form, filled in; nothing is saved by it. */
-export function outlookEventUrl(name: string, interval: Interval): string {
-  const params = new URLSearchParams({
-    subject: name,
-    startdt: new Date(interval.start).toISOString(),
-    enddt: new Date(interval.end).toISOString()
-  });
-  return `https://outlook.office.com/calendar/deeplink/compose?${params.toString()}`;
+/** Outlook on the web's calendar on the day of the occurrence. */
+export function outlookDayUrl(interval: Interval): string {
+  const day = new Date(interval.start);
+  return `https://outlook.office.com/calendar/view/day/${day.getFullYear()}/${day.getMonth() + 1}/${day.getDate()}`;
 }
