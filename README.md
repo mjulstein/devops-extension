@@ -148,7 +148,7 @@ timeline; prefixes already used in your titles are offered there to add.
 Dropping a meeting's calendar file (`.ics`) on the dashboard, or **Import .ics**,
 fills the form in with its subject, time, repeat and Teams join link; nothing is
 written until **Create**, and a box with a join link gets a **Join** button.
-On a new one, **Open in Teams** fills in Teams' own new-meeting form with its name and time; an existing Teams meeting offers **Join** and **Open item** (its task in Azure DevOps), and any other time box with more than one recorded time offers **Edit times** to adjust them all at once. Links on the dashboard never replace it: they open as new tabs in your browser window.
+On a new one, **Open in Teams** fills in Teams' own new-meeting form with its name and time; repeats are offered only for meetings. Clicking a saved time box lists every recorded time in its task, with their total, to adjust, remove or add to (**+ Add line**); it offers **Open item** (its task in Azure DevOps), and **Join** when it holds a Teams link. A `Meeting:` with no Teams link offers **Open in Outlook**, Outlook on the web's new-event form filled in with its name and time. Links on the dashboard never replace it: they open as new tabs in your browser window.
 The numbers are on Settings → **Insights** too.
 
 Every page's title carries the short git sha the build came from — the popped

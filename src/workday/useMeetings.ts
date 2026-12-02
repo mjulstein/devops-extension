@@ -18,7 +18,7 @@ import {
   type MeetingSchedule
 } from './meetings';
 import { splitTitle } from './timeBoxPrefixes';
-import type { TimeLineEdit } from './TimeLinesEditor';
+import type { TimeLineEdit } from './MeetingForm';
 
 async function send<T>(type: string, payload: unknown): Promise<T> {
   const response: RuntimeResponse<T> = expectRuntimeResponse<T>(
@@ -163,11 +163,19 @@ export function useMeetings(settings: Settings | null) {
           )
         )
       ),
-    /** Every line of one task written back at once; null removes a line. */
-    saveLines: (edits: TimeLineEdit[]) =>
+    /**
+     * Title and every line of one task written back at once: an edit's null
+     * removes that line, and the added schedules are appended.
+     */
+    saveTask: (
+      meeting: Meeting,
+      prefix: string,
+      name: string,
+      edits: TimeLineEdit[],
+      added: MeetingSchedule[]
+    ) =>
       run(() => {
-        const [first] = edits;
-        let description: string | null = descriptionOf(first.line.id);
+        let description: string | null = descriptionOf(meeting.id);
         for (const { line, schedule } of edits) {
           if (description === null) {
             break;
@@ -181,12 +189,19 @@ export function useMeetings(settings: Settings | null) {
                   formatMeetingLine(schedule, line.label, line.note)
                 );
         }
-        return update(
-          first.line.id,
-          titleOf(first.line.prefix, first.line.name),
-          description
-        );
+        for (const schedule of added) {
+          if (description !== null) {
+            description = addTimeLine(
+              description,
+              formatMeetingLine(schedule, meeting.label)
+            );
+          }
+        }
+        return update(meeting.id, titleOf(prefix, name), description);
       }),
+    /** Sets the whole task to Removed. */
+    removeTask: (meeting: Meeting) =>
+      run(() => send('REMOVE_MEETING', { settings, id: meeting.id })),
     /** Removes the line, or the whole task when it is the only one. */
     remove: (meeting: Meeting) =>
       run(() =>

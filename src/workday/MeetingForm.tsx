@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/sidepanel/atoms/Button';
 import {
   occurrenceOn,
+  outlookEventUrl,
   teamsMeetingUrl,
   WEEKDAY_NAMES,
   type Meeting,
@@ -9,7 +10,7 @@ import {
   type Weekday
 } from './meetings';
 import { openInBrowsingWindow } from './browsingWindowLinks';
-import { TimeLinesEditor, type TimeLineEdit } from './TimeLinesEditor';
+import { rowOf, TimeLinesList, type LineRow } from './TimeLinesList';
 import classes from './MeetingForm.module.css';
 
 type RepeatChoice = 'none' | 'daily' | 'weekly' | 'biweekly';
@@ -23,8 +24,14 @@ export interface MeetingDraft {
   /** A Teams join link, from the task or an imported invite. */
   joinUrl?: string | null;
   schedule: MeetingSchedule;
-  /** The calendar date that was drawn on or clicked, for Skip. */
+  /** The calendar date that was drawn on or clicked, for Skip and new lines. */
   date: string;
+}
+
+/** A saved line's new schedule, or null to remove it. */
+export interface TimeLineEdit {
+  line: Meeting;
+  schedule: MeetingSchedule | null;
 }
 
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -35,41 +42,51 @@ function weekdayOf(date: string): Weekday {
   return (day === 0 ? 7 : day) as Weekday;
 }
 
+/** Repeating is for meetings: the type is Meeting, or it carries a Teams link. */
+export function isMeetingType(prefix: string, joinUrl?: string | null) {
+  return prefix.trim().toLowerCase() === 'meeting' || Boolean(joinUrl);
+}
+
 /**
- * Type, name, time and repeat for one time box. Create and Save write the quick
- * task; an existing Teams meeting offers Join and Open item, and any other
- * with several time lines offers Edit times, every line at once. Open in Teams, on a new one, only opens Teams' own form, filled in, and books nothing.
+ * One time box. New: type, name and time, and for a meeting its repeat and
+ * Open in Teams. Saved: type and name over every time line of the task, each
+ * editable or removable, with lines added in place and their total; a meeting's
+ * repeat applies to the line clicked. Open item goes to the task, Join to a
+ * Teams link it holds.
  */
 export function MeetingForm({
   draft,
   prefixes,
   isBusy,
-  onCreate,
-  onSave,
-  onRemove,
   lines,
-  onSaveLines,
+  onCreate,
+  onSaveTask,
+  onSkip,
+  onRemoveTask,
   onClose
 }: {
   draft: MeetingDraft;
   /** The prefixes to choose from. */
   prefixes: string[];
   isBusy: boolean;
+  /** Every time line of the task being edited. */
+  lines: Meeting[];
   onCreate: (prefix: string, name: string, schedule: MeetingSchedule) => void;
-  onSave: (
+  onSaveTask: (
     meeting: Meeting,
     prefix: string,
     name: string,
-    schedule: MeetingSchedule
+    edits: TimeLineEdit[],
+    added: MeetingSchedule[]
   ) => void;
-  onRemove: (meeting: Meeting) => void;
-  /** Every time line of the task being edited. */
-  lines: Meeting[];
-  onSaveLines: (edits: TimeLineEdit[]) => void;
+  /** Skips one occurrence of the clicked repeating line. */
+  onSkip: (meeting: Meeting, schedule: MeetingSchedule) => void;
+  onRemoveTask: (meeting: Meeting) => void;
   onClose: () => void;
 }) {
-  const [isEditingLines, setIsEditingLines] = useState(false);
   const initial = draft.schedule;
+  const { meeting } = draft;
+  const isEdit = meeting !== undefined;
   const [prefix, setPrefix] = useState(draft.prefix);
   const [name, setName] = useState(draft.name);
   const [date, setDate] = useState(
@@ -88,36 +105,70 @@ export function MeetingForm({
   const [until, setUntil] = useState(
     initial.kind === 'repeat' ? (initial.until ?? '') : ''
   );
-  const skips = initial.kind === 'repeat' ? initial.skips : [];
+  const [rows, setRows] = useState<LineRow[]>(() =>
+    (lines.length > 0 ? lines : meeting ? [meeting] : []).map(rowOf)
+  );
+  const [addedCount, setAddedCount] = useState(0);
 
-  const schedule: MeetingSchedule =
-    repeat === 'none'
-      ? { kind: 'once', date, start, end }
+  const isMeeting = isMeetingType(prefix, draft.joinUrl);
+  const selectedKey = meeting?.raw ?? '';
+
+  /** The repeat chosen in the form, around a date and times. */
+  const withRepeat = (
+    on: string,
+    from: string,
+    to: string,
+    skips: string[]
+  ): MeetingSchedule =>
+    !isMeeting || repeat === 'none'
+      ? { kind: 'once', date: on, start: from, end: to }
       : {
           kind: 'repeat',
-          start,
-          end,
+          start: from,
+          end: to,
           repeat:
             repeat === 'daily'
               ? { kind: 'daily' }
               : {
                   kind: repeat,
-                  weekdays: weekdays.length ? weekdays : [weekdayOf(date)]
+                  weekdays: weekdays.length ? weekdays : [weekdayOf(on)]
                 },
-          from: date,
+          from: on,
           until: until === '' ? null : until,
           skips
         };
 
-  const canSubmit = name.trim() !== '' && start !== '' && end !== '' && !isBusy;
-  const { meeting } = draft;
-  const isEdit = meeting !== undefined;
+  const scheduleOfRow = (row: LineRow): MeetingSchedule => {
+    const saved = row.line?.schedule;
+    if (row.key === selectedKey) {
+      return withRepeat(
+        row.date,
+        row.start,
+        row.end,
+        saved?.kind === 'repeat' ? saved.skips : []
+      );
+    }
+    if (saved?.kind === 'repeat') {
+      return { ...saved, start: row.start, end: row.end, from: row.date };
+    }
+    return { kind: 'once', date: row.date, start: row.start, end: row.end };
+  };
+
+  const newSchedule = withRepeat(date, start, end, []);
+  const kept = rows.filter((row) => !row.removed);
+  const rowsValid = kept.every(
+    (row) => row.date !== '' && row.start !== '' && row.end !== ''
+  );
+  const canSubmit =
+    name.trim() !== '' &&
+    !isBusy &&
+    (isEdit ? kept.length > 0 && rowsValid : start !== '' && end !== '');
   const prefixOptions = prefixes.some(
     (p) => p.toLowerCase() === draft.prefix.toLowerCase()
   )
     ? prefixes
     : [draft.prefix, ...prefixes];
-  const isRepeating = schedule.kind === 'repeat';
+  const selectedRepeats = meeting?.schedule.kind === 'repeat';
 
   const toggleWeekday = (day: Weekday) => {
     setWeekdays((current) =>
@@ -137,10 +188,32 @@ export function MeetingForm({
           return;
         }
         if (meeting === undefined) {
-          onCreate(prefix, name.trim(), schedule);
-        } else {
-          onSave(meeting, prefix, name.trim(), schedule);
+          onCreate(prefix, name.trim(), newSchedule);
+          return;
         }
+        onSaveTask(
+          meeting,
+          prefix,
+          name.trim(),
+          rows.flatMap((row) =>
+            row.line
+              ? [
+                  {
+                    line: row.line,
+                    schedule: row.removed ? null : scheduleOfRow(row)
+                  }
+                ]
+              : []
+          ),
+          rows
+            .filter((row) => !row.line && !row.removed)
+            .map((row) => ({
+              kind: 'once' as const,
+              date: row.date,
+              start: row.start,
+              end: row.end
+            }))
+        );
       }}
     >
       <label className={classes.field}>
@@ -171,55 +244,61 @@ export function MeetingForm({
           }}
         />
       </label>
-      <label className={classes.field}>
-        {repeat === 'none' ? 'Date' : 'From'}
-        <input
-          className={classes.input}
-          type="date"
-          value={date}
-          onChange={(event) => {
-            setDate(event.target.value);
-          }}
-        />
-      </label>
-      <label className={classes.field}>
-        Start
-        <input
-          className={classes.input}
-          type="time"
-          value={start}
-          onChange={(event) => {
-            setStart(event.target.value);
-          }}
-        />
-      </label>
-      <label className={classes.field}>
-        End
-        <input
-          className={classes.input}
-          type="time"
-          value={end}
-          onChange={(event) => {
-            setEnd(event.target.value);
-          }}
-        />
-      </label>
-      <label className={classes.field}>
-        Repeat
-        <select
-          className={classes.input}
-          value={repeat}
-          onChange={(event) => {
-            setRepeat(event.target.value as RepeatChoice);
-          }}
-        >
-          <option value="none">Does not repeat</option>
-          <option value="daily">Daily (weekdays)</option>
-          <option value="weekly">Weekly</option>
-          <option value="biweekly">Every 2 weeks</option>
-        </select>
-      </label>
-      {(repeat === 'weekly' || repeat === 'biweekly') && (
+      {!isEdit && (
+        <>
+          <label className={classes.field}>
+            {isMeeting && repeat !== 'none' ? 'From' : 'Date'}
+            <input
+              className={classes.input}
+              type="date"
+              value={date}
+              onChange={(event) => {
+                setDate(event.target.value);
+              }}
+            />
+          </label>
+          <label className={classes.field}>
+            Start
+            <input
+              className={classes.input}
+              type="time"
+              value={start}
+              onChange={(event) => {
+                setStart(event.target.value);
+              }}
+            />
+          </label>
+          <label className={classes.field}>
+            End
+            <input
+              className={classes.input}
+              type="time"
+              value={end}
+              onChange={(event) => {
+                setEnd(event.target.value);
+              }}
+            />
+          </label>
+        </>
+      )}
+      {isMeeting && (
+        <label className={classes.field}>
+          Repeat
+          <select
+            className={classes.input}
+            value={repeat}
+            onChange={(event) => {
+              setRepeat(event.target.value as RepeatChoice);
+            }}
+          >
+            <option value="none">Does not repeat</option>
+            <option value="daily">Daily (weekdays)</option>
+            <option value="weekly">Weekly</option>
+            <option value="biweekly">Every 2 weeks</option>
+          </select>
+        </label>
+      )}
+      {isMeeting && (repeat === 'weekly' || repeat === 'biweekly') && (
         <fieldset className={classes.weekdays}>
           <legend className={classes.legend}>On</legend>
           {ALL_WEEKDAYS.map((day) => (
@@ -236,7 +315,7 @@ export function MeetingForm({
           ))}
         </fieldset>
       )}
-      {repeat !== 'none' && (
+      {isMeeting && repeat !== 'none' && (
         <label className={classes.field}>
           Until (optional)
           <input
@@ -254,14 +333,14 @@ export function MeetingForm({
         <Button type="submit" disabled={!canSubmit}>
           {isEdit ? 'Save' : 'Create'}
         </Button>
-        {isEdit && isRepeating && (
+        {meeting !== undefined && selectedRepeats && (
           <Button
             disabled={isBusy}
             onClick={() => {
-              if (meeting !== undefined && schedule.kind === 'repeat') {
-                onSave(meeting, prefix, name.trim() || draft.name, {
-                  ...schedule,
-                  skips: [...new Set([...schedule.skips, draft.date])]
+              if (meeting.schedule.kind === 'repeat') {
+                onSkip(meeting, {
+                  ...meeting.schedule,
+                  skips: [...new Set([...meeting.schedule.skips, draft.date])]
                 });
               }
             }}
@@ -280,7 +359,7 @@ export function MeetingForm({
             Join
           </Button>
         )}
-        {isEdit && meeting !== undefined && draft.joinUrl && (
+        {meeting !== undefined && (
           <Button
             onClick={() => {
               openInBrowsingWindow(meeting.url);
@@ -290,23 +369,12 @@ export function MeetingForm({
             Open item
           </Button>
         )}
-        {isEdit && !draft.joinUrl && lines.length > 1 && (
-          <Button
-            isExpanded={isEditingLines}
-            onClick={() => {
-              setIsEditingLines((open) => !open);
-            }}
-            description="Adjust every time recorded in this task"
-          >
-            Edit times
-          </Button>
-        )}
-        {!isEdit && (
+        {!isEdit && isMeeting && (
           <Button
             disabled={name.trim() === ''}
             onClick={() => {
               openInBrowsingWindow(
-                teamsMeetingUrl(name.trim(), occurrenceOn(schedule, date))
+                teamsMeetingUrl(name.trim(), occurrenceOn(newSchedule, date))
               );
             }}
             description="Open Teams' own new-meeting form with this name and time. Nothing is booked until you send it there; set repeats there too"
@@ -314,19 +382,31 @@ export function MeetingForm({
             Open in Teams
           </Button>
         )}
-        {isEdit && (
+        {prefix.trim().toLowerCase() === 'meeting' && !draft.joinUrl && (
+          <Button
+            disabled={name.trim() === ''}
+            onClick={() => {
+              const selected = rows.find((row) => row.key === selectedKey);
+              const schedule = selected ? scheduleOfRow(selected) : newSchedule;
+              openInBrowsingWindow(
+                outlookEventUrl(
+                  name.trim(),
+                  occurrenceOn(schedule, selected ? draft.date : date)
+                )
+              );
+            }}
+            description="Open Outlook's own new-event form with this name and time. Nothing is saved until you save it there"
+          >
+            Open in Outlook
+          </Button>
+        )}
+        {meeting !== undefined && (
           <Button
             disabled={isBusy}
             onClick={() => {
-              if (meeting !== undefined) {
-                onRemove(meeting);
-              }
+              onRemoveTask(meeting);
             }}
-            description={
-              meeting !== undefined && meeting.lineCount > 1
-                ? 'It did not happen: removes this time line from the task'
-                : 'It did not happen: sets the task to Removed, so the timeline leaves it out. Reversible in Azure DevOps'
-            }
+            description="Sets the whole task to Removed, so the timeline leaves every line of it out. Reversible in Azure DevOps"
           >
             Remove
           </Button>
@@ -335,13 +415,32 @@ export function MeetingForm({
           Cancel
         </Button>
       </div>
-      {isEditingLines && (
-        <TimeLinesEditor
-          lines={lines}
-          isBusy={isBusy}
-          onSave={onSaveLines}
-          onCancel={() => {
-            setIsEditingLines(false);
+      {isEdit && (
+        <TimeLinesList
+          rows={rows}
+          selectedKey={selectedKey}
+          onChange={(key, change) => {
+            setRows((current) =>
+              current.map((row) =>
+                row.key === key ? { ...row, ...change } : row
+              )
+            );
+          }}
+          onAdd={() => {
+            const base = rows.find((row) => row.key === selectedKey);
+            setRows((current) => [
+              ...current,
+              {
+                key: `added-${String(addedCount)}`,
+                repeats: false,
+                date: draft.date,
+                start: base?.start ?? start,
+                end: base?.end ?? end,
+                note: '',
+                removed: false
+              }
+            ]);
+            setAddedCount((count) => count + 1);
           }}
         />
       )}

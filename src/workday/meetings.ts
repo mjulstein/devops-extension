@@ -223,8 +223,9 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
+/** A Teams join link: the classic meetup-join form or the newer /meet/ one. */
 export const JOIN_URL =
-  /https:\/\/teams\.microsoft\.com\/l\/meetup-join\/[^\s"<>\\]+/;
+  /https:\/\/teams\.(?:microsoft|live)\.com\/(?:l\/meetup-join|meet)\/[^\s"<>\\]+/;
 
 /** The first Teams join link in a text or description. */
 export function joinUrlIn(text: string): string | null {
@@ -413,4 +414,14 @@ export function teamsMeetingUrl(name: string, interval: Interval): string {
     endTime: new Date(interval.end).toISOString()
   });
   return `https://teams.microsoft.com/l/meeting/new?${params.toString()}`;
+}
+
+/** Outlook on the web's new-event form, filled in; nothing is saved by it. */
+export function outlookEventUrl(name: string, interval: Interval): string {
+  const params = new URLSearchParams({
+    subject: name,
+    startdt: new Date(interval.start).toISOString(),
+    enddt: new Date(interval.end).toISOString()
+  });
+  return `https://outlook.office.com/calendar/deeplink/compose?${params.toString()}`;
 }

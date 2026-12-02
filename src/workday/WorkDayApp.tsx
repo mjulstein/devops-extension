@@ -484,19 +484,21 @@ export function WorkDayApp() {
                   .create(prefix, name, schedule, draft.joinUrl ?? null)
                   .then(afterMeetingChange);
               }}
-              onSave={(meeting, prefix, name, schedule) => {
-                void meetings
-                  .save(meeting, prefix, name, schedule)
-                  .then(afterMeetingChange);
-              }}
               lines={meetings.meetings.filter(
                 (m) => m.id === draft.meeting?.id
               )}
-              onSaveLines={(edits) => {
-                void meetings.saveLines(edits).then(afterMeetingChange);
+              onSaveTask={(meeting, prefix, name, edits, added) => {
+                void meetings
+                  .saveTask(meeting, prefix, name, edits, added)
+                  .then(afterMeetingChange);
               }}
-              onRemove={(meeting) => {
-                void meetings.remove(meeting).then(afterMeetingChange);
+              onSkip={(meeting, schedule) => {
+                void meetings
+                  .save(meeting, meeting.prefix, meeting.name, schedule)
+                  .then(afterMeetingChange);
+              }}
+              onRemoveTask={(meeting) => {
+                void meetings.removeTask(meeting).then(afterMeetingChange);
               }}
               onClose={() => {
                 setDraft(null);

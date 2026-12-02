@@ -1,4 +1,4 @@
-.editor {
+.lines {
   flex-basis: 100%;
   display: flex;
   flex-direction: column;
@@ -15,11 +15,18 @@
 }
 
 .row,
+.selected,
 .removed {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.selected {
+  background: var(--color-accent-surface);
 }
 
 .removed {
@@ -27,7 +34,7 @@
   text-decoration: line-through;
 }
 
-.label {
+.length {
   min-inline-size: 64px;
   color: var(--color-text-muted);
 }
@@ -36,7 +43,12 @@
   color: var(--color-text-subtle);
 }
 
-.actions {
+.footer {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
+}
+
+.total {
+  color: var(--color-text-muted);
 }

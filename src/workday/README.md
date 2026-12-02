@@ -72,9 +72,16 @@ no working day is remembered in `chrome.storage.local` under
   web link on it, and in the docked panel's frame, and every Join, Open item and
   Open in Teams, opens as a new tab of the last focused normal window, through
   the service worker's `OPEN_STARRED_PAGE`.
-- `TimeLinesEditor.tsx` — **Edit times** on a time box whose task holds more
-  than one time line and no Teams link: every line's date (or repeat start),
-  start and end, each removable, written back together; at least one stays.
+- `MeetingForm.tsx` + `TimeLinesList.tsx` — the time-box form. New: type,
+  name and time; repeat and **Open in Teams** only for a meeting (type
+  `Meeting`, or a Teams link). Saved: type and name over every time line of
+  the task, the clicked one marked, each editable or removable, **+ Add line**
+  for another session, and the total; a meeting's repeat applies to the line
+  clicked and **Skip** shows only on a repeating one. **Open item** on every
+  saved one, **Join** when the task holds a Teams link (`l/meetup-join` or
+  `/meet/`); a `Meeting` with no Teams link offers **Open in Outlook**,
+  Outlook on the web's new-event form filled in (`outlookEventUrl`), which
+  saves nothing itself; **Remove** sets the whole task to Removed.
 - `dashboardKeys.ts` — keys that mean something only on the dashboard: Ctrl+P
   for the docked panel, and Ctrl+. for the favorites drawn over the dashboard
   rather than in a window. Ctrl+. is the extension's own command, which the
