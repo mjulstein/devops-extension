@@ -898,11 +898,19 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
  * a user gesture is still active and any await in between spends it.
  */
 async function browsingWindowId(): Promise<number | null> {
+  try {
+    // The last one used, while a popup such as the dashboard is in front.
+    const last = await chrome.windows.getLastFocused({
+      windowTypes: ['normal']
+    });
+    if (last.id != null) {
+      return last.id;
+    }
+  } catch {
+    // No normal window has had focus yet; any will do.
+  }
   const windows = await chrome.windows.getAll();
-  const target =
-    windows.find((window) => window.type === 'normal' && window.focused) ??
-    windows.find((window) => window.type === 'normal');
-  return target?.id ?? null;
+  return windows.find((window) => window.type === 'normal')?.id ?? null;
 }
 
 async function openSidePanelForCurrentWindow(): Promise<void> {
@@ -939,23 +947,27 @@ chrome.windows.onBoundsChanged.addListener((window) => {
 });
 
 /**
- * Navigates to a favorite: in place by default, in a new tab when asked.
+ * Navigates to a favorite in the browsing window: in place by default, in a new
+ * tab when asked. Never in the window in front when that is a popup (the
+ * palette's or the dashboard's), which would replace the popup's own page.
  *
  * Falls back to a new tab when there is no active tab to navigate, which is the
  * only thing left to do rather than silently dropping the request.
  */
 async function openStarredPage(url: string, newTab: boolean): Promise<void> {
-  if (!newTab) {
-    const [active] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true
-    });
-    if (active?.id != null) {
-      await chrome.tabs.update(active.id, { url });
-      return;
-    }
+  const windowId = await browsingWindowId();
+  const inWindow = windowId === null ? {} : { windowId };
+  const [active] = newTab
+    ? []
+    : await chrome.tabs.query({ active: true, ...inWindow });
+  if (active?.id != null) {
+    await chrome.tabs.update(active.id, { url });
+  } else {
+    await chrome.tabs.create({ url, ...inWindow });
   }
-  await chrome.tabs.create({ url });
+  if (windowId !== null) {
+    await chrome.windows.update(windowId, { focused: true });
+  }
 }
 
 function describeError(error: unknown): string {

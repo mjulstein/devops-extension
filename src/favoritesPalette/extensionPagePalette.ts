@@ -41,12 +41,15 @@ export interface ExtensionPagePaletteOptions {
   isPinned?: boolean;
   /** Only where something closes the palette on its own; omit to hide the pin. */
   onTogglePin?: (pinned: boolean) => void;
+  /** Opens every page in a new tab rather than in the browsing window's own. */
+  alwaysNewTab?: boolean;
 }
 
 export async function openExtensionPagePalette({
   onClose,
   isPinned,
-  onTogglePin
+  onTogglePin,
+  alwaysNewTab = false
 }: ExtensionPagePaletteOptions): Promise<void> {
   const data = (await ask<PaletteData>('GET_FAVORITES_PALETTE_DATA')) ?? {
     favorites: [],
@@ -113,7 +116,7 @@ export async function openExtensionPagePalette({
       send('OPEN_WORK_DAY_DASHBOARD');
     },
     onOpenPage: (url, newTab) => {
-      send('OPEN_STARRED_PAGE', { url, newTab });
+      send('OPEN_STARRED_PAGE', { url, newTab: newTab || alwaysNewTab });
     },
     onClose
   });

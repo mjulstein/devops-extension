@@ -73,7 +73,8 @@ no working day is remembered in `chrome.storage.local` under
   rather than in a window. Ctrl+. is the extension's own command, which the
   browser takes before the page, so the service worker passes it on
   (`SHOW_FAVORITES_HERE`) when the dashboard is the window in front, and opens
-  the palette window as usual otherwise.
+  the palette window as usual otherwise. A page picked there opens in a new
+  tab of the browsing window, never in the dashboard's own.
 - `extensionReload.ts` + `StatusBar.tsx` — the 32 px bar along the bottom of
   the dashboard: when the extension last loaded (the service worker notes it in
   session storage, which the browser clears on every load), the build sha, and

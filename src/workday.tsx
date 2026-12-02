@@ -17,6 +17,8 @@ if (!container) {
 
 function showFavorites(): Promise<void> {
   return openExtensionPagePalette({
+    // Nothing on the dashboard asked to leave the page being browsed.
+    alwaysNewTab: true,
     onClose: () => {
       closeFavoritesPalette();
     }
