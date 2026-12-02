@@ -18,6 +18,7 @@ import {
   type MeetingSchedule
 } from './meetings';
 import { splitTitle } from './timeBoxPrefixes';
+import type { TimeLineEdit } from './TimeLinesEditor';
 
 async function send<T>(type: string, payload: unknown): Promise<T> {
   const response: RuntimeResponse<T> = expectRuntimeResponse<T>(
@@ -162,6 +163,30 @@ export function useMeetings(settings: Settings | null) {
           )
         )
       ),
+    /** Every line of one task written back at once; null removes a line. */
+    saveLines: (edits: TimeLineEdit[]) =>
+      run(() => {
+        const [first] = edits;
+        let description: string | null = descriptionOf(first.line.id);
+        for (const { line, schedule } of edits) {
+          if (description === null) {
+            break;
+          }
+          description =
+            schedule === null
+              ? removeTimeLine(description, line.raw)
+              : replaceTimeLine(
+                  description,
+                  line.raw,
+                  formatMeetingLine(schedule, line.label, line.note)
+                );
+        }
+        return update(
+          first.line.id,
+          titleOf(first.line.prefix, first.line.name),
+          description
+        );
+      }),
     /** Removes the line, or the whole task when it is the only one. */
     remove: (meeting: Meeting) =>
       run(() =>

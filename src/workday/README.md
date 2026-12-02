@@ -68,6 +68,13 @@ no working day is remembered in `chrome.storage.local` under
   Whether it is open is browser-local `workDayPanelDocked`. Ctrl+P toggles it
   too; the dashboard's keys pressed inside the frame are passed up to the
   dashboard.
+- `browsingWindowLinks.ts` — the dashboard is never navigated away from: every
+  web link on it, and in the docked panel's frame, and every Join, Open item and
+  Open in Teams, opens as a new tab of the last focused normal window, through
+  the service worker's `OPEN_STARRED_PAGE`.
+- `TimeLinesEditor.tsx` — **Edit times** on a time box whose task holds more
+  than one time line and no Teams link: every line's date (or repeat start),
+  start and end, each removable, written back together; at least one stays.
 - `dashboardKeys.ts` — keys that mean something only on the dashboard: Ctrl+P
   for the docked panel, and Ctrl+. for the favorites drawn over the dashboard
   rather than in a window. Ctrl+. is the extension's own command, which the

@@ -1,6 +1,7 @@
 import './theme.css';
 import { createRoot } from 'react-dom/client';
 import { WorkDayApp } from './workday/WorkDayApp';
+import { keepLinksOutOf } from './workday/browsingWindowLinks';
 import { listenForReloadShortcut } from './workday/extensionReload';
 import {
   isFavoritesShortcut,
@@ -26,6 +27,7 @@ function showFavorites(): Promise<void> {
 }
 
 listenForReloadShortcut('workDay');
+keepLinksOutOf(document);
 // Ctrl+. is the extension's own command, which the browser takes before the
 // page; the worker passes it on when this window is in front. The key listener
 // covers the command being unbound.

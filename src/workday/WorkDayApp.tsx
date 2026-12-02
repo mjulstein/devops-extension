@@ -489,6 +489,12 @@ export function WorkDayApp() {
                   .save(meeting, prefix, name, schedule)
                   .then(afterMeetingChange);
               }}
+              lines={meetings.meetings.filter(
+                (m) => m.id === draft.meeting?.id
+              )}
+              onSaveLines={(edits) => {
+                void meetings.saveLines(edits).then(afterMeetingChange);
+              }}
               onRemove={(meeting) => {
                 void meetings.remove(meeting).then(afterMeetingChange);
               }}

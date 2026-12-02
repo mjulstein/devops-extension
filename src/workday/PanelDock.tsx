@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { Button } from '@/sidepanel/atoms/Button';
 import { isFavoritesShortcut, isPanelShortcut } from './dashboardKeys';
 import { isReloadShortcut } from './extensionReload';
+import { keepLinksOutOf } from './browsingWindowLinks';
 import classes from './PanelDock.module.css';
 
 const DOCKED_KEY = 'workDayPanelDocked';
@@ -106,6 +107,10 @@ export function PanelDock() {
           src={chrome.runtime.getURL('sidepanel.html')}
           title="Side panel"
           onLoad={(event) => {
+            const frameDocument = event.currentTarget.contentDocument;
+            if (frameDocument) {
+              keepLinksOutOf(frameDocument);
+            }
             event.currentTarget.contentWindow?.addEventListener(
               'keydown',
               forwardDashboardKeys,

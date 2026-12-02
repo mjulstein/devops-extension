@@ -8,6 +8,8 @@ import {
   type MeetingSchedule,
   type Weekday
 } from './meetings';
+import { openInBrowsingWindow } from './browsingWindowLinks';
+import { TimeLinesEditor, type TimeLineEdit } from './TimeLinesEditor';
 import classes from './MeetingForm.module.css';
 
 type RepeatChoice = 'none' | 'daily' | 'weekly' | 'biweekly';
@@ -35,7 +37,8 @@ function weekdayOf(date: string): Weekday {
 
 /**
  * Type, name, time and repeat for one time box. Create and Save write the quick
- * task; Open in Teams only opens Teams' own form, filled in, and books nothing.
+ * task; an existing Teams meeting offers Join and Open item, and any other
+ * with several time lines offers Edit times, every line at once. Open in Teams, on a new one, only opens Teams' own form, filled in, and books nothing.
  */
 export function MeetingForm({
   draft,
@@ -44,6 +47,8 @@ export function MeetingForm({
   onCreate,
   onSave,
   onRemove,
+  lines,
+  onSaveLines,
   onClose
 }: {
   draft: MeetingDraft;
@@ -58,8 +63,12 @@ export function MeetingForm({
     schedule: MeetingSchedule
   ) => void;
   onRemove: (meeting: Meeting) => void;
+  /** Every time line of the task being edited. */
+  lines: Meeting[];
+  onSaveLines: (edits: TimeLineEdit[]) => void;
   onClose: () => void;
 }) {
+  const [isEditingLines, setIsEditingLines] = useState(false);
   const initial = draft.schedule;
   const [prefix, setPrefix] = useState(draft.prefix);
   const [name, setName] = useState(draft.name);
@@ -264,26 +273,47 @@ export function MeetingForm({
         {draft.joinUrl && (
           <Button
             onClick={() => {
-              window.open(draft.joinUrl ?? '', '_blank', 'noopener');
+              openInBrowsingWindow(draft.joinUrl ?? '');
             }}
             description="Open the meeting in Teams"
           >
             Join
           </Button>
         )}
-        <Button
-          disabled={name.trim() === ''}
-          onClick={() => {
-            window.open(
-              teamsMeetingUrl(name.trim(), occurrenceOn(schedule, date)),
-              '_blank',
-              'noopener'
-            );
-          }}
-          description="Open Teams' own new-meeting form with this name and time. Nothing is booked until you send it there; set repeats there too"
-        >
-          Open in Teams
-        </Button>
+        {isEdit && meeting !== undefined && draft.joinUrl && (
+          <Button
+            onClick={() => {
+              openInBrowsingWindow(meeting.url);
+            }}
+            description="Open this time box's task in Azure DevOps"
+          >
+            Open item
+          </Button>
+        )}
+        {isEdit && !draft.joinUrl && lines.length > 1 && (
+          <Button
+            isExpanded={isEditingLines}
+            onClick={() => {
+              setIsEditingLines((open) => !open);
+            }}
+            description="Adjust every time recorded in this task"
+          >
+            Edit times
+          </Button>
+        )}
+        {!isEdit && (
+          <Button
+            disabled={name.trim() === ''}
+            onClick={() => {
+              openInBrowsingWindow(
+                teamsMeetingUrl(name.trim(), occurrenceOn(schedule, date))
+              );
+            }}
+            description="Open Teams' own new-meeting form with this name and time. Nothing is booked until you send it there; set repeats there too"
+          >
+            Open in Teams
+          </Button>
+        )}
         {isEdit && (
           <Button
             disabled={isBusy}
@@ -305,6 +335,16 @@ export function MeetingForm({
           Cancel
         </Button>
       </div>
+      {isEditingLines && (
+        <TimeLinesEditor
+          lines={lines}
+          isBusy={isBusy}
+          onSave={onSaveLines}
+          onCancel={() => {
+            setIsEditingLines(false);
+          }}
+        />
+      )}
     </form>
   );
 }
