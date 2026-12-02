@@ -23,6 +23,8 @@ export interface MeetingDraft {
   name: string;
   /** A Teams join link, from the task or an imported invite. */
   joinUrl?: string | null;
+  /** Teams' meeting ID and passcode from an imported invite. */
+  joinDetails?: string;
   schedule: MeetingSchedule;
   /** The calendar date that was drawn on or clicked, for Skip and new lines. */
   date: string;
@@ -32,6 +34,8 @@ export interface MeetingDraft {
 export interface TimeLineEdit {
   line: Meeting;
   schedule: MeetingSchedule | null;
+  /** The line's note; kept only on a one-off line. */
+  note: string;
 }
 
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -63,6 +67,7 @@ export function MeetingForm({
   onSaveTask,
   onSkip,
   onRemoveTask,
+  onRefresh,
   onClose
 }: {
   draft: MeetingDraft;
@@ -77,8 +82,10 @@ export function MeetingForm({
     prefix: string,
     name: string,
     edits: TimeLineEdit[],
-    added: MeetingSchedule[]
+    added: { schedule: MeetingSchedule; note: string }[]
   ) => void;
+  /** Fetches the task again, for changes made elsewhere. */
+  onRefresh: () => void;
   /** Skips one occurrence of the clicked repeating line. */
   onSkip: (meeting: Meeting, schedule: MeetingSchedule) => void;
   onRemoveTask: (meeting: Meeting) => void;
@@ -200,7 +207,8 @@ export function MeetingForm({
               ? [
                   {
                     line: row.line,
-                    schedule: row.removed ? null : scheduleOfRow(row)
+                    schedule: row.removed ? null : scheduleOfRow(row),
+                    note: row.note
                   }
                 ]
               : []
@@ -208,10 +216,13 @@ export function MeetingForm({
           rows
             .filter((row) => !row.line && !row.removed)
             .map((row) => ({
-              kind: 'once' as const,
-              date: row.date,
-              start: row.start,
-              end: row.end
+              schedule: {
+                kind: 'once' as const,
+                date: row.date,
+                start: row.start,
+                end: row.end
+              },
+              note: row.note
             }))
         );
       }}
@@ -409,6 +420,15 @@ export function MeetingForm({
             description="Sets the whole task to Removed, so the timeline leaves every line of it out. Reversible in Azure DevOps"
           >
             Remove
+          </Button>
+        )}
+        {meeting !== undefined && (
+          <Button
+            disabled={isBusy}
+            onClick={onRefresh}
+            description="Fetch this task again, for changes made in Azure DevOps; unsaved edits here are dropped"
+          >
+            ↻ Refresh
           </Button>
         )}
         <Button onClick={onClose} description="Close without saving">

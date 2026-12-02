@@ -109,7 +109,20 @@ export function TimeLinesList({
               {formatMinutes(minutesOf(row.start, row.end))}
               {row.repeats && ' each'}
             </span>
-            {row.note && <span className={classes.note}>{row.note}</span>}
+            {row.repeats ? (
+              row.note && <span className={classes.note}>{row.note}</span>
+            ) : (
+              <input
+                className={classes.noteInput}
+                aria-label="Note"
+                placeholder="Note"
+                value={row.note}
+                disabled={row.removed}
+                onChange={(event) => {
+                  onChange(row.key, { note: event.target.value });
+                }}
+              />
+            )}
             <Button
               size="compact"
               variant="quiet"

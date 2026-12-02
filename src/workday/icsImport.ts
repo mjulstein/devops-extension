@@ -8,13 +8,28 @@ import {
   type MeetingSchedule,
   type Repeat,
   type Weekday,
-  joinUrlIn
+  joinUrlIn,
+  type Meeting
 } from './meetings';
 
 export interface ImportedMeeting {
   name: string;
   schedule: MeetingSchedule;
   joinUrl: string | null;
+  /** Teams' meeting ID and passcode as written in the invite, or ''. */
+  joinDetails: string;
+}
+
+/** "Meeting ID: 123 456 · Passcode: abc", from an invite's text. */
+export function joinDetailsIn(text: string): string {
+  const id = /Meeting ID:\s*([\d ]*\d)/i.exec(text)?.[1];
+  const passcode = /Passcode:\s*(\S+)/i.exec(text)?.[1];
+  return [
+    id ? `Meeting ID: ${id.trim()}` : '',
+    passcode ? `Passcode: ${passcode}` : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 interface Property {
@@ -166,9 +181,24 @@ export function parseIcs(text: string): ImportedMeeting | null {
   }
 
   const description = unescapeText(get('DESCRIPTION')?.value ?? '');
+  // The link can sit in the Teams property, the plain or HTML description, the
+  // location or the url, depending on what wrote the invite.
+  const htmlDescription = unescapeText(get('X-ALT-DESC')?.value ?? '');
   const joinUrl =
-    joinUrlIn(get('X-MICROSOFT-SKYPETEAMSMEETINGURL')?.value ?? '') ??
-    joinUrlIn(description);
+    [
+      get('X-MICROSOFT-SKYPETEAMSMEETINGURL')?.value ?? '',
+      description,
+      htmlDescription,
+      unescapeText(get('LOCATION')?.value ?? ''),
+      get('URL')?.value ?? ''
+    ]
+      .map(joinUrlIn)
+      .find((url) => url !== null) ?? null;
+  const joinDetails = joinUrl
+    ? joinDetailsIn(
+        `${description}\n${htmlDescription.replace(/<[^>]*>/g, ' ')}`
+      )
+    : '';
   const name = unescapeText(get('SUMMARY')?.value ?? '') || 'Meeting';
   const date = calendarDateOf(start);
   const times = { start: clockOf(start), end: clockOf(end) };
@@ -176,7 +206,12 @@ export function parseIcs(text: string): ImportedMeeting | null {
   const rule = get('RRULE')?.value;
   const repeat = rule ? repeatFrom(rule, start) : null;
   if (!repeat) {
-    return { name, joinUrl, schedule: { kind: 'once', date, ...times } };
+    return {
+      name,
+      joinUrl,
+      joinDetails,
+      schedule: { kind: 'once', date, ...times }
+    };
   }
   const until = /(?:^|;)UNTIL=([^;]+)/.exec(rule ?? '')?.[1];
   const skips = event
@@ -188,6 +223,7 @@ export function parseIcs(text: string): ImportedMeeting | null {
   return {
     name,
     joinUrl,
+    joinDetails,
     schedule: {
       kind: 'repeat',
       ...times,
@@ -197,4 +233,23 @@ export function parseIcs(text: string): ImportedMeeting | null {
       skips: [...new Set(skips)].sort()
     }
   };
+}
+
+const normalName = (name: string) =>
+  name.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/**
+ * A logged meeting an imported invite probably updates: the same Teams link,
+ * or else the same name.
+ */
+export function matchingMeeting(
+  all: Meeting[],
+  imported: ImportedMeeting
+): Meeting | undefined {
+  return (
+    (imported.joinUrl
+      ? all.find((m) => m.joinUrl === imported.joinUrl)
+      : undefined) ??
+    all.find((m) => normalName(m.name) === normalName(imported.name))
+  );
 }

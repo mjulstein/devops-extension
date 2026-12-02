@@ -233,8 +233,9 @@ export function joinUrlIn(text: string): string | null {
 }
 
 /** A description block linking to a meeting's join page. */
-export function joinBlock(url: string): string {
-  return `<div><a href="${escapeHtml(url).replace(/"/g, '&quot;')}">Join meeting</a></div>`;
+export function joinBlock(url: string, details = ''): string {
+  const after = details === '' ? '' : ` · ${escapeHtml(details)}`;
+  return `<div><a href="${escapeHtml(url).replace(/"/g, '&quot;')}">Join meeting</a>${after}</div>`;
 }
 
 /** The description with one more session line at the end. */

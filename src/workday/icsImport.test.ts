@@ -1,4 +1,5 @@
-import { parseIcs } from './icsImport';
+import { matchingMeeting, parseIcs } from './icsImport';
+import type { Meeting } from './meetings';
 
 const ics = (...event: string[]) =>
   [
@@ -25,6 +26,7 @@ describe('parseIcs', () => {
     );
     expect(meeting).toEqual({
       name: 'Planning, Q1',
+      joinDetails: '',
       joinUrl:
         'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=x',
       schedule: {
@@ -101,5 +103,66 @@ describe('parseIcs', () => {
     expect(
       parseIcs(ics('DTSTART;VALUE=DATE:20261201', 'DTEND;VALUE=DATE:20261202'))
     ).toBeNull();
+  });
+});
+
+describe('Teams details and matching', () => {
+  const ics = (description: string, extra = '') =>
+    [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'SUMMARY:Weekly sync',
+      'DTSTART:20261202T090000',
+      'DTEND:20261202T093000',
+      `DESCRIPTION:${description}`,
+      extra,
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ]
+      .filter(Boolean)
+      .join('\r\n');
+
+  it('reads a /meet/ link with its meeting ID and passcode', () => {
+    const imported = parseIcs(
+      ics(
+        'Join the meeting now<https://teams.microsoft.com/meet/3812345?p=xYz>\\nMeeting ID: 381 234 5\\nPasscode: Ab12cd'
+      )
+    );
+    expect(imported?.joinUrl).toBe(
+      'https://teams.microsoft.com/meet/3812345?p=xYz'
+    );
+    expect(imported?.joinDetails).toBe(
+      'Meeting ID: 381 234 5 · Passcode: Ab12cd'
+    );
+  });
+
+  it('finds the link in the HTML description when the text has none', () => {
+    const imported = parseIcs(
+      ics(
+        'Agenda only',
+        'X-ALT-DESC;FMTTYPE=text/html:<a href="https://teams.microsoft.com/l/meetup-join/19%3ameeting_x">Join</a>'
+      )
+    );
+    expect(imported?.joinUrl).toBe(
+      'https://teams.microsoft.com/l/meetup-join/19%3ameeting_x'
+    );
+  });
+
+  it('matches a logged meeting on its link, else on its name', () => {
+    const imported = parseIcs(ics('https://teams.microsoft.com/meet/1?p=a'))!;
+    const logged = (name: string, joinUrl: string | null) =>
+      ({ name, joinUrl }) as Meeting;
+    expect(
+      matchingMeeting(
+        [logged('Other', 'https://teams.microsoft.com/meet/1?p=a')],
+        imported
+      )?.name
+    ).toBe('Other');
+    expect(
+      matchingMeeting([logged(' weekly  SYNC', null)], imported)?.name
+    ).toBe(' weekly  SYNC');
+    expect(
+      matchingMeeting([logged('Standup', null)], imported)
+    ).toBeUndefined();
   });
 });

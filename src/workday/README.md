@@ -59,7 +59,12 @@ no working day is remembered in `chrome.storage.local` under
 - `icsImport.ts` — a meeting read from an `.ics` file, pure: subject, start
   and end (UTC converted to local, a named zone taken as local), a daily,
   weekly or fortnightly repeat with its end and cancelled dates (anything
-  else comes in as a one-off), and the Teams join link. Dropping a file on
+  else comes in as a one-off), and the Teams join link (from the Teams
+  property, either description, the location or the url) with its meeting ID
+  and passcode, kept together in the task's join block. An invite with the
+  same link, or else the same name, as a logged meeting (`matchingMeeting`)
+  asks first: **Update it** gives that meeting the invite's time, repeat and
+  name, and its link if it has none; **New meeting** opens the form as usual. Dropping a file on
   the dashboard or **Import .ics** opens the form filled in; **Create**
   writes it, with the join link as a description block.
 - `PanelDock.tsx` — the side panel docked along the dashboard's right edge,
@@ -76,7 +81,8 @@ no working day is remembered in `chrome.storage.local` under
   name and time; repeat and **Open in Teams** only for a meeting (type
   `Meeting`, or a Teams link). Saved: type and name over every time line of
   the task, the clicked one marked, each editable or removable, **+ Add line**
-  for another session, and the total; a meeting's repeat applies to the line
+  for another session, an editable note on each one-off line, **↻ Refresh**
+  to fetch the task again after an outside change, and the total; a meeting's repeat applies to the line
   clicked and **Skip** shows only on a repeating one. **Open item** on every
   saved one, **Join** when the task holds a Teams link (`l/meetup-join` or
   `/meet/`); a `Meeting` with no Teams link offers **Open in Outlook**,

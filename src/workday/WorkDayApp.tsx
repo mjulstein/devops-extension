@@ -21,8 +21,13 @@ import { usePullRequestDay } from './usePullRequestDay';
 import { useOwnPullRequestMode } from './useOwnPullRequestMode';
 import { useMeetings } from './useMeetings';
 import { MeetingForm, type MeetingDraft } from './MeetingForm';
-import { calendarDateOf, clockOf, meetingsOnDay } from './meetings';
-import { parseIcs } from './icsImport';
+import {
+  calendarDateOf,
+  clockOf,
+  meetingsOnDay,
+  type Meeting
+} from './meetings';
+import { matchingMeeting, parseIcs, type ImportedMeeting } from './icsImport';
 import { StatusBar } from './StatusBar';
 import { PanelDock } from './PanelDock';
 import {
@@ -82,6 +87,18 @@ function timeAgo(iso: string, now: number): string {
 }
 
 /** A fresh one-off time box over an interval, for the form. */
+/** The draft with its time line as last fetched, for after a refresh. */
+function freshDraft(draft: MeetingDraft, all: Meeting[]): MeetingDraft {
+  const { meeting } = draft;
+  if (!meeting) {
+    return draft;
+  }
+  const fresh =
+    all.find((m) => m.id === meeting.id && m.raw === meeting.raw) ??
+    all.find((m) => m.id === meeting.id);
+  return fresh ? { ...draft, meeting: fresh, joinUrl: fresh.joinUrl } : draft;
+}
+
 function draftFor(interval: Interval, prefix: string): MeetingDraft {
   const date = calendarDateOf(interval.start);
   return {
@@ -124,6 +141,12 @@ export function WorkDayApp() {
   const quick = useQuickTasksFeed(workDay.settings);
   const meetings = useMeetings(workDay.settings);
   const [draft, setDraft] = useState<MeetingDraft | null>(null);
+  const [formVersion, setFormVersion] = useState(0);
+  /** An imported invite that looks like a meeting already logged. */
+  const [pendingImport, setPendingImport] = useState<{
+    imported: ImportedMeeting;
+    match: Meeting;
+  } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const replies = useReplies(workDay.settings);
@@ -214,13 +237,22 @@ export function WorkDayApp() {
       return;
     }
     setImportError(null);
+    const match = matchingMeeting(meetings.meetings, imported);
+    if (match) {
+      setPendingImport({ imported, match });
+      return;
+    }
+    draftImport(imported);
+  };
+  const draftImport = (imported: ImportedMeeting) => {
     const { schedule } = imported;
     setDraft({
       prefix: newPrefix,
       name: imported.name,
       schedule,
       date: schedule.kind === 'once' ? schedule.date : schedule.from,
-      joinUrl: imported.joinUrl
+      joinUrl: imported.joinUrl,
+      joinDetails: imported.joinDetails
     });
   };
   const hasFiles = (event: DragEvent) =>
@@ -469,19 +501,67 @@ export function WorkDayApp() {
             {importError && (
               <span className={classes.error}>{importError}</span>
             )}
+            {pendingImport && (
+              <span className={classes.importChoice} role="group">
+                “{pendingImport.imported.name}” looks like{' '}
+                {pendingImport.match.prefix
+                  ? `${pendingImport.match.prefix}: `
+                  : ''}
+                {pendingImport.match.name}, already logged. Is it an update?
+                <Button
+                  disabled={meetings.isBusy}
+                  onClick={() => {
+                    const { imported, match } = pendingImport;
+                    setPendingImport(null);
+                    void meetings.updateFromImport(match, imported);
+                  }}
+                  description="Give the logged meeting this invite's time, repeat and name, and its Teams link if it has none"
+                >
+                  Update it
+                </Button>
+                <Button
+                  onClick={() => {
+                    const { imported } = pendingImport;
+                    setPendingImport(null);
+                    draftImport(imported);
+                  }}
+                  description="Log it as a meeting of its own"
+                >
+                  New meeting
+                </Button>
+                <Button
+                  onClick={() => {
+                    setPendingImport(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </span>
+            )}
             {meetings.error && (
               <span className={classes.error}>{meetings.error}</span>
             )}
           </div>
           {draft && (
             <MeetingForm
-              key={`${String(draft.meeting?.id ?? 'new')}-${draft.date}-${draft.schedule.start}`}
-              draft={draft}
+              key={`${String(draft.meeting?.id ?? 'new')}-${draft.date}-${draft.schedule.start}-${String(formVersion)}`}
+              draft={freshDraft(draft, meetings.meetings)}
+              onRefresh={() => {
+                void meetings.reload().then(() => {
+                  setFormVersion((version) => version + 1);
+                });
+              }}
               prefixes={prefixes.map((p) => p.prefix)}
               isBusy={meetings.isBusy}
               onCreate={(prefix, name, schedule) => {
                 void meetings
-                  .create(prefix, name, schedule, draft.joinUrl ?? null)
+                  .create(
+                    prefix,
+                    name,
+                    schedule,
+                    draft.joinUrl ?? null,
+                    draft.joinDetails ?? ''
+                  )
                   .then(afterMeetingChange);
               }}
               lines={meetings.meetings.filter(

@@ -19,6 +19,13 @@ import {
 } from './meetings';
 import { splitTitle } from './timeBoxPrefixes';
 import type { TimeLineEdit } from './MeetingForm';
+import type { ImportedMeeting } from './icsImport';
+import { stripMentions } from '@/devops/quickTask';
+
+/** A note as written into a line: one line, no work-item or PR mention. */
+function cleanNote(note: string): string {
+  return stripMentions(note.replace(/\s+/g, ' ').trim());
+}
 
 async function send<T>(type: string, payload: unknown): Promise<T> {
   const response: RuntimeResponse<T> = expectRuntimeResponse<T>(
@@ -132,7 +139,8 @@ export function useMeetings(settings: Settings | null) {
       prefix: string,
       name: string,
       schedule: MeetingSchedule,
-      joinUrl: string | null = null
+      joinUrl: string | null = null,
+      joinDetails = ''
     ) =>
       run(() =>
         send('CREATE_QUICK_TASK', {
@@ -142,7 +150,7 @@ export function useMeetings(settings: Settings | null) {
           title: titleOf(prefix, name),
           description:
             addTimeLine('', formatMeetingLine(schedule, prefix || 'Meeting')) +
-            (joinUrl ? joinBlock(joinUrl) : ''),
+            (joinUrl ? joinBlock(joinUrl, joinDetails) : ''),
           tags: MEETING_TAG
         })
       ),
@@ -172,11 +180,11 @@ export function useMeetings(settings: Settings | null) {
       prefix: string,
       name: string,
       edits: TimeLineEdit[],
-      added: MeetingSchedule[]
+      added: { schedule: MeetingSchedule; note: string }[]
     ) =>
       run(() => {
         let description: string | null = descriptionOf(meeting.id);
-        for (const { line, schedule } of edits) {
+        for (const { line, schedule, note } of edits) {
           if (description === null) {
             break;
           }
@@ -186,19 +194,46 @@ export function useMeetings(settings: Settings | null) {
               : replaceTimeLine(
                   description,
                   line.raw,
-                  formatMeetingLine(schedule, line.label, line.note)
+                  formatMeetingLine(schedule, line.label, cleanNote(note))
                 );
         }
-        for (const schedule of added) {
+        for (const { schedule, note } of added) {
           if (description !== null) {
             description = addTimeLine(
               description,
-              formatMeetingLine(schedule, meeting.label)
+              formatMeetingLine(schedule, meeting.label, cleanNote(note))
             );
           }
         }
         return update(meeting.id, titleOf(prefix, name), description);
       }),
+    /**
+     * An imported invite taken as an update of a logged meeting: its line gets
+     * the invite's time and repeat, the title its name, and the task its Teams
+     * link when it has none yet.
+     */
+    updateFromImport: (meeting: Meeting, imported: ImportedMeeting) =>
+      run(() => {
+        let description = replaceTimeLine(
+          descriptionOf(meeting.id),
+          meeting.raw,
+          formatMeetingLine(imported.schedule, meeting.label, meeting.note)
+        );
+        if (
+          description !== null &&
+          imported.joinUrl !== null &&
+          joinUrlIn(description) === null
+        ) {
+          description += joinBlock(imported.joinUrl, imported.joinDetails);
+        }
+        return update(
+          meeting.id,
+          titleOf(meeting.prefix, imported.name),
+          description
+        );
+      }),
+    /** Fetches the time-box tasks again, for changes made elsewhere. */
+    reload,
     /** Sets the whole task to Removed. */
     removeTask: (meeting: Meeting) =>
       run(() => send('REMOVE_MEETING', { settings, id: meeting.id })),
