@@ -50,6 +50,7 @@ import { fetchInProgressByMe } from './devops/inProgressByMeApi';
 import { fetchReplies } from './devops/repliesApi';
 import {
   fetchMeetingTasks,
+  saveMeetingComment,
   removeMeetingTask,
   updateMeetingTask
 } from './devops/meetingTasks';
@@ -67,6 +68,24 @@ import {
 } from './sidepanel/apps/envSwitch';
 import { shouldCloseOnFocusChange } from './favoritesPalette/idleClose';
 import { loadSettings } from './sidepanel/chromeStorage';
+import {
+  isUnsaved,
+  meetingsOfTasks,
+  meetingsStarting,
+  noteHtml,
+  NOTES_LAST_CHECK_KEY,
+  NOTES_SCHEDULE_KEY,
+  NOTES_TARGET_KEY,
+  OPEN_MEETING_NOTES,
+  SAVE_MEETING_NOTES,
+  type NotesTarget
+} from './workday/meetingNotes';
+import {
+  readAllNotes,
+  readNote,
+  storageKeyOf
+} from './meetingNotes/noteStorage';
+import { MEETING_TAG, type Meeting } from './workday/meetings';
 import { searchAllBookmarks } from './sidepanel/bookmarkSync';
 import {
   blobToDataUrl,
@@ -664,6 +683,12 @@ const SINGLETON_WINDOWS = {
     // A dashboard: two columns, so room for both side by side.
     defaults: { width: 1200, height: 860 }
   },
+  meetingNotes: {
+    page: 'meetingnotes.html',
+    boundsKey: 'meetingNotesWindowBounds',
+    // Small, to sit beside the meeting.
+    defaults: { width: 420, height: 480 }
+  },
   panel: {
     page: 'sidepanel.html',
     boundsKey: 'panelWindowBounds',
@@ -1141,6 +1166,8 @@ type RuntimeMessage =
         description: string;
       };
     }
+  | { type: typeof SAVE_MEETING_NOTES }
+  | { type: typeof OPEN_MEETING_NOTES; payload: NotesTarget }
   | {
       type: 'REMOVE_MEETING';
       payload: { settings: Settings; id: number };
@@ -1254,6 +1281,141 @@ async function reloadAndReopen(name: SingletonWindowName): Promise<void> {
 }
 
 /** Reopens the page that asked for the extension reload, once. */
+const NOTES_ALARM = 'meetingNotes';
+const SCHEDULE_MAX_AGE_MS = 15 * 60_000;
+const NOTES_KEEP_MS = 30 * 24 * 3_600_000;
+
+/** Opens the notes window on an occurrence, or brings it to the front on it. */
+async function openMeetingNotes(target: NotesTarget): Promise<void> {
+  const note = await readNote(target);
+  await chrome.storage.local.set({
+    [NOTES_TARGET_KEY]: target,
+    [storageKeyOf(target)]: { ...note, ...target }
+  });
+  await openSingletonWindow('meetingNotes');
+}
+
+let notesFlush: Promise<void> = Promise.resolve();
+
+/**
+ * Writes every note whose text differs from what the task holds, one comment
+ * per occurrence, rewritten in place. A failure stays on the note and is tried
+ * again on the next run; saved notes older than a month are dropped.
+ */
+function flushMeetingNotes(): Promise<void> {
+  notesFlush = notesFlush.then(async () => {
+    const notes = await readAllNotes();
+    const stale = notes
+      .filter((n) => !isUnsaved(n) && n.end < Date.now() - NOTES_KEEP_MS)
+      .map(storageKeyOf);
+    if (stale.length > 0) {
+      await chrome.storage.local.remove(stale);
+    }
+    const pending = notes.filter(isUnsaved);
+    if (pending.length === 0) {
+      return;
+    }
+    const settings = await loadSettings();
+    const context = await resolveWorkItemsContext(settings);
+    for (const note of pending) {
+      let saved: {
+        commentId: number | null;
+        savedText: string | null;
+        error?: string;
+      };
+      try {
+        const commentId = await saveMeetingComment(
+          context.organization,
+          context.project,
+          note.taskId,
+          noteHtml(note),
+          note.commentId
+        );
+        saved = { commentId, savedText: note.text };
+      } catch (error) {
+        saved = {
+          commentId: note.commentId,
+          savedText: note.savedText,
+          error: (error as Error).message
+        };
+      }
+      // Read again: the window may have been typed in while this was saving.
+      const current = await readNote(note);
+      await chrome.storage.local.set({
+        [storageKeyOf(note)]: { ...current, ...saved }
+      });
+    }
+  });
+  return notesFlush;
+}
+
+/** The time-box tasks, fetched at most every quarter hour. */
+async function scheduledMeetings(): Promise<Meeting[]> {
+  const stored = (await chrome.storage.local.get(NOTES_SCHEDULE_KEY))[
+    NOTES_SCHEDULE_KEY
+  ] as { at: number; meetings: Meeting[] } | undefined;
+  if (stored && Date.now() - stored.at < SCHEDULE_MAX_AGE_MS) {
+    return stored.meetings;
+  }
+  const settings = await loadSettings();
+  const parents = [
+    Number(settings.quickTaskParentId.trim()),
+    Number(settings.quickTaskArchiveId.trim())
+  ];
+  if (!parents.some((id) => Number.isInteger(id) && id > 0)) {
+    return [];
+  }
+  const context = await resolveWorkItemsContext(settings);
+  const meetings = meetingsOfTasks(
+    await fetchMeetingTasks(
+      context.organization,
+      context.project,
+      parents,
+      MEETING_TAG
+    )
+  );
+  await chrome.storage.local.set({
+    [NOTES_SCHEDULE_KEY]: { at: Date.now(), meetings }
+  });
+  return meetings;
+}
+
+/** Brings the notes window up on a meeting that has just started. */
+async function checkMeetingNotes(): Promise<void> {
+  const now = Date.now();
+  const last = (await chrome.storage.local.get(NOTES_LAST_CHECK_KEY))[
+    NOTES_LAST_CHECK_KEY
+  ] as number | undefined;
+  await chrome.storage.local.set({ [NOTES_LAST_CHECK_KEY]: now });
+  await flushMeetingNotes().catch(() => undefined);
+  const from = Math.max(last ?? now - 60_000, now - 30 * 60_000);
+  const due = meetingsStarting(await scheduledMeetings(), from, now).filter(
+    (target) => target.end > now
+  );
+  const latest = due.at(-1);
+  if (latest) {
+    await openMeetingNotes(latest);
+  }
+}
+
+void chrome.alarms.get(NOTES_ALARM).then((alarm) => {
+  if (!alarm) {
+    void chrome.alarms.create(NOTES_ALARM, { periodInMinutes: 1 });
+  }
+});
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === NOTES_ALARM) {
+    void checkMeetingNotes().catch((error: unknown) => {
+      console.warn('Meeting notes check failed', error);
+    });
+  }
+});
+// The notes window cannot finish a request while it closes, so the worker
+// writes what it left behind.
+chrome.windows.onRemoved.addListener(() => {
+  void flushMeetingNotes().catch(() => undefined);
+});
+
 async function reopenAfterReload(): Promise<void> {
   const stored = await chrome.storage.local.get(REOPEN_AFTER_RELOAD_KEY);
   const name: unknown = stored[REOPEN_AFTER_RELOAD_KEY];
@@ -1783,7 +1945,34 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === SAVE_MEETING_NOTES) {
+      flushMeetingNotes()
+        .then(readAllNotes)
+        .then((notes) => {
+          const failed = notes.find((n) => n.error && isUnsaved(n));
+          sendResponse(
+            failed
+              ? { ok: false, error: failed.error }
+              : { ok: true, result: null }
+          );
+        })
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === OPEN_MEETING_NOTES) {
+      openMeetingNotes(message.payload)
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
     if (message.type === 'UPDATE_MEETING') {
+      void chrome.storage.local.remove(NOTES_SCHEDULE_KEY);
       const { settings, id, title, description } = message.payload;
       resolveWorkItemsContext(settings)
         .then((context) =>
@@ -1803,6 +1992,7 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'REMOVE_MEETING') {
+      void chrome.storage.local.remove(NOTES_SCHEDULE_KEY);
       const { settings, id } = message.payload;
       resolveWorkItemsContext(settings)
         .then((context) =>
@@ -1816,6 +2006,7 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (message.type === 'CREATE_QUICK_TASK') {
+      void chrome.storage.local.remove(NOTES_SCHEDULE_KEY);
       const {
         settings,
         pageTitle,

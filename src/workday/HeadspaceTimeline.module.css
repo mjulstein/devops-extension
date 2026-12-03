@@ -188,3 +188,12 @@
   stroke: var(--color-accent);
   vector-effect: non-scaling-stroke;
 }
+
+/* The current time on today's row: a V at the top and a thin line down. */
+.now {
+  fill: var(--color-danger);
+  stroke: var(--color-danger);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}

@@ -17,7 +17,7 @@ import {
   type Meeting,
   type MeetingSchedule
 } from './meetings';
-import { splitTitle } from './timeBoxPrefixes';
+import { meetingsOfTasks } from './meetingNotes';
 import type { TimeLineEdit } from './MeetingForm';
 import type { ImportedMeeting } from './icsImport';
 import { stripMentions } from '@/devops/quickTask';
@@ -76,30 +76,10 @@ export function useMeetings(settings: Settings | null) {
     void reload();
   }, [reload]);
 
-  const meetings: Meeting[] = [];
-  let unreadable = 0;
-  for (const task of tasks) {
-    const lines = parseTimeLines(task.description);
-    if (lines.length === 0) {
-      unreadable += 1;
-    }
-    const { prefix, name } = splitTitle(task.title);
-    const joinUrl = joinUrlIn(task.description);
-    for (const line of lines) {
-      meetings.push({
-        id: task.id,
-        prefix,
-        name,
-        url: task.url,
-        schedule: line.schedule,
-        raw: line.raw,
-        label: line.label,
-        note: line.note,
-        lineCount: lines.length,
-        joinUrl
-      });
-    }
-  }
+  const meetings: Meeting[] = meetingsOfTasks(tasks);
+  const unreadable = tasks.filter(
+    (task) => parseTimeLines(task.description).length === 0
+  ).length;
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     if (!settings) {

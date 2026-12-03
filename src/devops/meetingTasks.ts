@@ -180,3 +180,48 @@ export function removeMeetingTask(
     'remove the meeting'
   );
 }
+
+function commentsUrl(organization: string, project: string, id: number) {
+  return `${orgBase(organization)}/${encodeURIComponent(project)}/_apis/wit/workItems/${String(id)}/comments`;
+}
+
+/**
+ * Writes a comment on a meeting's task, or rewrites the one written before, and
+ * returns its id. Mentions are stripped as everywhere on a quick task.
+ */
+export async function saveMeetingComment(
+  organization: string,
+  project: string,
+  id: number,
+  html: string,
+  commentId: number | null
+): Promise<number> {
+  const base = commentsUrl(organization, project, id);
+  const response = await authFetch(
+    commentId === null
+      ? `${base}?api-version=7.1-preview.4`
+      : `${base}/${String(commentId)}?api-version=7.1-preview.4`,
+    {
+      method: commentId === null ? 'POST' : 'PATCH',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ text: stripMentions(html) })
+    }
+  );
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(
+      `Could not save the meeting notes: HTTP ${String(response.status)} ${response.statusText}\n${body}`
+    );
+  }
+  const data: unknown = await response.json();
+  const saved = isObject(data) ? Number(data.id) : NaN;
+  if (!Number.isInteger(saved)) {
+    throw new Error(
+      'Could not save the meeting notes: no comment id came back'
+    );
+  }
+  return saved;
+}

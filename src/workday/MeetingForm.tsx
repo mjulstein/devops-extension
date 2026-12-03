@@ -11,6 +11,7 @@ import {
 } from './meetings';
 import { openInBrowsingWindow } from './browsingWindowLinks';
 import { rowOf, TimeLinesList, type LineRow } from './TimeLinesList';
+import { OPEN_MEETING_NOTES } from './meetingNotes';
 import classes from './MeetingForm.module.css';
 
 type RepeatChoice = 'none' | 'daily' | 'weekly' | 'biweekly';
@@ -391,6 +392,28 @@ export function MeetingForm({
             description="Open Teams' own new-meeting form with this name and time. Nothing is booked until you send it there; set repeats there too"
           >
             Open in Teams
+          </Button>
+        )}
+        {meeting !== undefined && isMeeting && (
+          <Button
+            onClick={() => {
+              const selected = rows.find((row) => row.key === selectedKey);
+              const schedule = selected ? scheduleOfRow(selected) : newSchedule;
+              const { start, end } = occurrenceOn(schedule, draft.date);
+              void chrome.runtime.sendMessage({
+                type: OPEN_MEETING_NOTES,
+                payload: {
+                  taskId: meeting.id,
+                  start,
+                  end,
+                  title: meeting.name,
+                  joinUrl: draft.joinUrl ?? null
+                }
+              });
+            }}
+            description="Open the notes window for this occurrence; the notes are written to the task as a comment"
+          >
+            📝 Notes
           </Button>
         )}
         {prefix.trim().toLowerCase() === 'meeting' && !draft.joinUrl && (

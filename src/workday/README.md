@@ -32,7 +32,7 @@ no working day is remembered in `chrome.storage.local` under
   a block under the minimum (30 min) is widened to it, and the blocks sum to
   the day's headspace. Also the overlap steps behind the stacked bars.
   Settings → **Insights** holds the two minutes and the core hours.
-- `HeadspaceTimeline.tsx` + `HeadspaceTimeline.module.css` — the strip above
+- `HeadspaceTimeline.tsx` + `HeadspaceTimeline.module.css` — (today's row carries a **V** at the current time, redrawn each minute) the strip above
   the columns: a row per day with stepped bars (overlap count, coloured by
   source) over a band of blocks and the total at the end; a day expands into
   a lane per source. Every row is the same fixed 24 hours from 06:00 on one bar
@@ -103,6 +103,10 @@ no working day is remembered in `chrome.storage.local` under
   asks (`RELOAD_AND_REOPEN`); the service worker leaves a note in storage,
   closes the dashboard and waits for it to be gone, reloads, and reopens it on
   its next start, so no closing window is mistaken for the one to raise.
+- `meetingNotes.ts` — meeting notes, pure: the meetings starting in a span
+  (type `Meeting` or a Teams link), the comment's HTML, and the tasks read as
+  session lines (`meetingsOfTasks`, shared with `useMeetings`). The window is
+  in [`src/meetingNotes`](../meetingNotes/README.md).
 - `timeBoxPrefixes.ts` — a time box's type is its title prefix (before the
   first colon); the `timeBoxPrefixes` setting gives each a colour, and
   prefixes used in titles but not listed are suggested.

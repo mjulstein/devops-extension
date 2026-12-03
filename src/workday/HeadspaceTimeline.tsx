@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react';
+import { useEffect, useState, type PointerEvent } from 'react';
 import clsx from 'clsx';
 import { addDays, DAY_START_HOUR, dayStart } from '@/devops/workDay';
 import { Button } from '@/sidepanel/atoms/Button';
@@ -102,6 +102,15 @@ export function HeadspaceTimeline({
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 60_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
 
   // A fixed 24-hour axis from the day's start (06:00), the same on every row,
   // so rows line up when stepping through days or stacked into a week.
@@ -302,6 +311,14 @@ export function HeadspaceTimeline({
               height={BAND_HEIGHT}
             />
           ))}
+          {!sub && now >= start && now < start + span && (
+            <g className={classes.now}>
+              <line x1={x(now)} x2={x(now)} y1={0} y2={BAR_HEIGHT} />
+              <polygon
+                points={`${String(x(now) - 6)},0 ${String(x(now) + 6)},0 ${String(x(now))},8`}
+              />
+            </g>
+          )}
         </svg>
         <span className={classes.total}>
           {formatMinutes(totalMinutes(blocks))}
