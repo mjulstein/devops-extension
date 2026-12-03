@@ -103,6 +103,11 @@ no working day is remembered in `chrome.storage.local` under
   asks (`RELOAD_AND_REOPEN`); the service worker leaves a note in storage,
   closes the dashboard and waits for it to be gone, reloads, and reopens it on
   its next start, so no closing window is mistaken for the one to raise.
+- `DayNotes.tsx` + `useDayNotes.ts` + `dayEntries.ts` + `RichText.tsx` — the
+  day notes: each day's `Day: <date>` task read-only (summary and comments),
+  and on today a quick entry written as a comment, the task created when there
+  is none. Reading is `src/devops/dayTasks.ts`. Azure DevOps HTML is rebuilt
+  as React elements from a few allowed tags and http(s) links only.
 - `meetingNotes.ts` — meeting notes, pure: the meetings starting in a span
   (type `Meeting` or a Teams link), the comment's HTML, and the tasks read as
   session lines (`meetingsOfTasks`, shared with `useMeetings`). The window is

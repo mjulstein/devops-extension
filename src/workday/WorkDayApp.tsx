@@ -3,6 +3,8 @@ import type { WorkItem } from '@/types';
 import { Button } from '@/sidepanel/atoms/Button';
 import { applyTheme, loadLastKnownTheme } from '@/sidepanel/theme';
 import { WorkItemRow } from '@/sidepanel/work-items/atoms/WorkItemRow';
+import { DayNotes } from './DayNotes';
+import { useDayNotes } from './useDayNotes';
 import { QuickTaskList } from '@/sidepanel/work-items/atoms/QuickTaskList';
 import {
   addDays,
@@ -151,6 +153,14 @@ export function WorkDayApp() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const replies = useReplies(workDay.settings);
   const [now] = useState(() => Date.now());
+  const today = dayKey(new Date(now));
+  const spanDates: string[] = [];
+  if (workDay.span) {
+    for (let d = workDay.span.from; d <= workDay.span.to; d = addDays(d, 1)) {
+      spanDates.push(d);
+    }
+  }
+  const dayNotes = useDayNotes(workDay.settings, spanDates, today);
   const [mode, setMode] = useOwnPullRequestMode();
   const pullRequests = usePullRequestDay(
     workDay.settings,
@@ -588,6 +598,14 @@ export function WorkDayApp() {
 
           <main className={classes.columns}>
             <section className={classes.column} aria-label="What was done">
+              <DayNotes
+                tasks={dayNotes.tasks}
+                dates={spanDates}
+                today={today}
+                error={dayNotes.error}
+                isBusy={dayNotes.isBusy}
+                onAdd={dayNotes.addEntry}
+              />
               <h2 className={classes.sectionTitle}>What was done</h2>
               <div role="list">
                 {summaries.map((summary) =>

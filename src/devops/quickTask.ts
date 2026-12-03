@@ -34,7 +34,13 @@ const MAX_TITLE_LENGTH = 255;
  * left alone: a hyperlink is not a mention.
  */
 export function stripMentions(text: string): string {
-  return text.replace(/[#!]+(?=\d)/g, '');
+  return (
+    text
+      // The same marks written as HTML entities, which render as mentions too.
+      .replace(/(?:&#(?:35|33|x23|x21);)+(?=\d)/gi, '')
+      // A numeric entity such as &#160; is left whole.
+      .replace(/(?<!&)[#!]+(?=\d)/g, '')
+  );
 }
 
 export function buildQuickTaskTitle(pageTitle: string): string {

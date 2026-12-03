@@ -86,6 +86,8 @@ import {
   storageKeyOf
 } from './meetingNotes/noteStorage';
 import { MEETING_TAG, type Meeting } from './workday/meetings';
+import { DAY_TAG, DAY_TITLE_PREFIX, fetchDayTasks } from './devops/dayTasks';
+import { dayEntryHtml } from './workday/dayEntries';
 import { searchAllBookmarks } from './sidepanel/bookmarkSync';
 import {
   blobToDataUrl,
@@ -1166,6 +1168,14 @@ type RuntimeMessage =
         description: string;
       };
     }
+  | {
+      type: 'FETCH_DAY_TASKS';
+      payload: { settings: Settings; dates: string[] };
+    }
+  | {
+      type: 'ADD_DAY_ENTRY';
+      payload: { settings: Settings; date: string; text: string };
+    }
   | { type: typeof SAVE_MEETING_NOTES }
   | { type: typeof OPEN_MEETING_NOTES; payload: NotesTarget }
   | {
@@ -1281,6 +1291,62 @@ async function reloadAndReopen(name: SingletonWindowName): Promise<void> {
 }
 
 /** Reopens the page that asked for the extension reload, once. */
+const DAY_TASK_CACHE_KEY = 'dayTaskToday';
+
+function quickTaskParents(settings: Settings): number[] {
+  return [
+    Number(settings.quickTaskParentId.trim()),
+    Number(settings.quickTaskArchiveId.trim())
+  ];
+}
+
+/**
+ * Adds an entry to the day's task as a comment. The task's id is kept once per
+ * day; on a new day it is looked up by title and created when there is none.
+ */
+async function addDayEntry(
+  settings: Settings,
+  date: string,
+  text: string
+): Promise<void> {
+  const context = await resolveWorkItemsContext(settings);
+  const cached = (await chrome.storage.local.get(DAY_TASK_CACHE_KEY))[
+    DAY_TASK_CACHE_KEY
+  ] as { date: string; id: number } | undefined;
+  let id = cached?.date === date ? cached.id : null;
+  if (id === null) {
+    const [found] = await fetchDayTasks(
+      context.organization,
+      context.project,
+      quickTaskParents(settings),
+      [date]
+    );
+    id =
+      found?.id ??
+      (
+        await createQuickTask({
+          organization: context.organization,
+          project: context.project,
+          parentId: Number(settings.quickTaskParentId.trim()),
+          title: `${DAY_TITLE_PREFIX}${date}`,
+          description: `<div>Daily notes for ${date}</div>`,
+          tags: DAY_TAG,
+          pageTitle: '',
+          pageUrl: '',
+          assignedTo: settings.assignedTo
+        })
+      ).id;
+    await chrome.storage.local.set({ [DAY_TASK_CACHE_KEY]: { date, id } });
+  }
+  await saveMeetingComment(
+    context.organization,
+    context.project,
+    id,
+    dayEntryHtml(text, Date.now()),
+    null
+  );
+}
+
 const NOTES_ALARM = 'meetingNotes';
 const SCHEDULE_MAX_AGE_MS = 15 * 60_000;
 const NOTES_KEEP_MS = 30 * 24 * 3_600_000;
@@ -1939,6 +2005,34 @@ chrome.runtime.onMessage.addListener(
           )
         )
         .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'FETCH_DAY_TASKS') {
+      const { settings, dates } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          fetchDayTasks(
+            context.organization,
+            context.project,
+            quickTaskParents(settings),
+            dates
+          )
+        )
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'ADD_DAY_ENTRY') {
+      const { settings, date, text } = message.payload;
+      addDayEntry(settings, date, text)
+        .then(() => sendResponse({ ok: true, result: null }))
         .catch((error: Error) =>
           sendResponse({ ok: false, error: error.message })
         );
