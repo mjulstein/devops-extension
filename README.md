@@ -130,7 +130,7 @@ loaded and which build it runs; its **⟳ Reload extension** button (or
 **Ctrl+Shift+R**) reloads the extension rather than the page, then reopens the
 dashboard, which is how a new build is picked up. Above the loose ends, threads from the last 14 days that wait on
 you: unanswered @mentions (highlighted, first) and work item or pull request
-discussions where someone wrote after you. **✓ Seen** hides one until it moves
+discussions where someone wrote after you. On today, **Open PR threads you are in** lists every unresolved pull request thread you have written in, whoever wrote last, until it is resolved or deleted; it has no **✓ Seen**. **✓ Seen** hides one until it moves
 again. A **headspace timeline** across the top turns every activity (work item
 changes, reviews of others' PRs, and your own PRs, read either as opened plus
 comments or as your commits on them at their author date) into ±7.5 minutes of attention, merged into

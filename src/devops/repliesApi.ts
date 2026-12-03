@@ -20,6 +20,7 @@ import {
 import {
   buildRepliesWiql,
   evaluateThread,
+  openThreadOf,
   REPLIES_WINDOW_DAYS,
   sortReplies,
   type Reply,
@@ -197,13 +198,19 @@ async function pullRequestThreads(
   return lists.flat();
 }
 
-/** Threads waiting on the subject user, mentions first. Unfiltered by "seen". */
+export interface RepliesResult {
+  /** Threads waiting on the subject user, mentions first. Unfiltered by "seen". */
+  replies: Reply[];
+  /** Open pull request threads the user has written in, newest first. */
+  openThreads: Reply[];
+}
+
 export async function fetchReplies(
   organization: string,
   project: string,
   assignedTo: string,
   now = Date.now()
-): Promise<Reply[]> {
+): Promise<RepliesResult> {
   const since = new Date(
     now - REPLIES_WINDOW_DAYS * 24 * 60 * 60 * 1000
   ).toISOString();
@@ -220,15 +227,22 @@ export async function fetchReplies(
         }
       : { id: '', displayName: override, uniqueName: override };
   if (who.id === '' && who.displayName === '') {
-    return [];
+    return { replies: [], openThreads: [] };
   }
   const [items, prs] = await Promise.all([
     workItemThreads(organization, project, override, since),
     pullRequestThreads(organization, project, who.id, since)
   ]);
-  return sortReplies(
-    [...items, ...prs]
-      .map((thread) => evaluateThread(thread, who, since))
-      .filter((r): r is Reply => r !== null)
-  );
+  return {
+    replies: sortReplies(
+      [...items, ...prs]
+        .map((thread) => evaluateThread(thread, who, since))
+        .filter((r): r is Reply => r !== null)
+    ),
+    openThreads: sortReplies(
+      prs
+        .map((thread) => openThreadOf(thread, who))
+        .filter((r): r is Reply => r !== null)
+    )
+  };
 }

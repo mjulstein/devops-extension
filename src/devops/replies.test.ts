@@ -1,6 +1,7 @@
 import {
   buildRepliesWiql,
   evaluateThread,
+  openThreadOf,
   excerpt,
   pruneSeen,
   sortReplies,
@@ -201,5 +202,65 @@ describe('parseWorkItemComments', () => {
     );
     expect(t.key).toBe('wi:3');
     expect(t.comments).toHaveLength(1);
+  });
+});
+
+describe('openThreadOf', () => {
+  const who = { id: 'me', displayName: 'Me', uniqueName: 'me@x' };
+  const comment = (authorId: string, at: string) => ({
+    authorId,
+    authorName: authorId,
+    authorUniqueName: '',
+    content: `by ${authorId}`,
+    at
+  });
+
+  it('keeps a PR thread the user wrote in, whoever wrote last', () => {
+    const open = openThreadOf(
+      {
+        key: 'pr:u:1',
+        title: 'PR 1: x',
+        url: 'u',
+        comments: [comment('me', '2026-01-01'), comment('you', '2026-01-02')]
+      },
+      who
+    );
+    expect(open?.lastAuthor).toBe('you');
+    expect(
+      openThreadOf(
+        {
+          key: 'pr:u:2',
+          title: '',
+          url: '',
+          comments: [comment('me', '2026-01-03')]
+        },
+        who
+      )?.lastAuthor
+    ).toBe('me');
+  });
+
+  it('leaves out threads the user is not in, and work items', () => {
+    expect(
+      openThreadOf(
+        {
+          key: 'pr:u:3',
+          title: '',
+          url: '',
+          comments: [comment('you', '2026-01-01')]
+        },
+        who
+      )
+    ).toBeNull();
+    expect(
+      openThreadOf(
+        {
+          key: 'wi:3',
+          title: '',
+          url: '',
+          comments: [comment('me', '2026-01-01')]
+        },
+        who
+      )
+    ).toBeNull();
   });
 });

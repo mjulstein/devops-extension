@@ -306,7 +306,7 @@ export function WorkDayApp() {
     );
   };
 
-  const replyRow = (reply: Reply) => (
+  const replyRow = (reply: Reply, canHide = true) => (
     <div
       key={reply.key}
       role="listitem"
@@ -330,14 +330,16 @@ export function WorkDayApp() {
             ✎ Follow up
           </Button>
         )}
-        <Button
-          onClick={() => {
-            void replies.markSeen(reply);
-          }}
-          description="Hide this thread until somebody writes in it again"
-        >
-          ✓ Seen
-        </Button>
+        {canHide && (
+          <Button
+            onClick={() => {
+              void replies.markSeen(reply);
+            }}
+            description="Hide this thread until somebody writes in it again"
+          >
+            ✓ Seen
+          </Button>
+        )}
       </span>
     </div>
   );
@@ -634,11 +636,16 @@ export function WorkDayApp() {
                   <p className={classes.note}>Reading recent threads…</p>
                 )}
                 <LooseEndGroup title="Mentioned you, no answer yet">
-                  {replies.mentions.map(replyRow)}
+                  {replies.mentions.map((reply) => replyRow(reply))}
                 </LooseEndGroup>
                 <LooseEndGroup title="Replied to you (last 14 days)">
-                  {replies.replies.map(replyRow)}
+                  {replies.replies.map((reply) => replyRow(reply))}
                 </LooseEndGroup>
+                {workDay.isToday && (
+                  <LooseEndGroup title="Open PR threads you are in">
+                    {replies.openThreads.map((reply) => replyRow(reply, false))}
+                  </LooseEndGroup>
+                )}
                 <LooseEndGroup title="Still in the state you moved them to">
                   {looseEnds.stillInState.map((id) =>
                     rowFor(id, undefined, true)

@@ -43,7 +43,9 @@ no working day is remembered in `chrome.storage.local` under
 - `usePullRequestDay.ts` — the user's PR activity across the days on screen
   (`FETCH_WORK_DAY_PULL_REQUESTS`, calls in
   [`src/devops/pullRequestDay.ts`](../devops/pullRequestDay.ts)): comments,
-  PRs opened, and in commits mode the user's commits on their own PRs.
+  PRs opened, and in commits mode the user's commits on their own PRs. A
+  past span is fetched once per page load for each mode, so switching back
+  and forth reads it from memory; a reload starts over.
 - `pullRequestPoints.ts` — turns that into timeline points: comments on
   others' PRs are **Reviews**, always; the user's own PRs are **Your PRs**,
   as opened + comments or as commits, never both. Also the row notes for the
@@ -130,7 +132,10 @@ no working day is remembered in `chrome.storage.local` under
 - `useReplies.ts` — the **Mentioned you** / **Replied to you** groups: threads
   from the last 14 days, independent of Back / Forward, read through
   `FETCH_WORK_DAY_REPLIES`. **✓ Seen** is browser-local (`workDayRepliesSeen`)
-  and lasts until a newer message. Logic in
+  and lasts until a newer message. On today, **Open PR threads you are in**:
+  every active or pending PR thread the user wrote in (`openThreadOf`), from
+  the same thread reads, with no **✓ Seen**, gone only once resolved or
+  deleted. Logic in
   [`src/devops/replies.ts`](../devops/replies.ts), calls in
   [`src/devops/repliesApi.ts`](../devops/repliesApi.ts).
 - `useWorkDay.ts` — loading, the window search and Back / Forward.
