@@ -8,6 +8,8 @@
 // switch keyboard layout), so what the manifest asks for is not evidence of
 // what is bound. Only `chrome.commands.getAll()` is.
 
+import { browserPage } from './browserPages';
+
 /** The command id the manifest declares for the starred-pages search. */
 export const STARRED_SEARCH_COMMAND = 'open-starred-search';
 
@@ -23,10 +25,9 @@ export interface ShortcutDiagnosis {
   settingsUrl: string | null;
 }
 
-const SHORTCUT_SETTINGS_URL = 'edge://extensions/shortcuts';
-
 export function diagnoseShortcut(
-  binding: ShortcutBinding | null
+  binding: ShortcutBinding | null,
+  settingsUrl = browserPage('extensions/shortcuts')
 ): ShortcutDiagnosis {
   if (binding === null) {
     return {
@@ -41,14 +42,14 @@ export function diagnoseShortcut(
     return {
       isBound: false,
       text: 'No keys are bound — the suggested shortcut clashes with a browser one. Assign your own:',
-      settingsUrl: SHORTCUT_SETTINGS_URL
+      settingsUrl
     };
   }
 
   return {
     isBound: true,
     text: `Bound to ${shortcut}. Change it at:`,
-    settingsUrl: SHORTCUT_SETTINGS_URL
+    settingsUrl
   };
 }
 

@@ -1,4 +1,6 @@
 import { DEFAULT_MIN_CHANGES, parseMinChanges } from '@/devops/workDay';
+import { DEFAULT_RULE, parseRule } from '@/workday/headspace';
+import { normalizeTimeBoxPrefixes } from '@/workday/timeBoxPrefixes';
 import type { PatRecord, Settings } from '@/types';
 import type { AdoTheme } from '@/devops/theme';
 import { useEffect, useState } from 'react';
@@ -24,6 +26,7 @@ import classes from './SettingsCard.module.css';
 import card from '../atoms/Card.module.css';
 import { FavoritesEditor } from './FavoritesEditor';
 import { SettingsHelp } from './SettingsHelp';
+import { TimeBoxPrefixesEditor } from './TimeBoxPrefixesEditor';
 import { AppFoldersEditor } from './AppFoldersEditor';
 import { useAppFolders } from '@/sidepanel/useAppFolders';
 import {
@@ -257,6 +260,11 @@ export function SettingsPane({
       quickTaskArchiveId: settings.quickTaskArchiveId.trim(),
       staleTabDays: settings.staleTabDays.trim(),
       workDayMinChanges: settings.workDayMinChanges.trim(),
+      headspaceWindowMinutes: settings.headspaceWindowMinutes.trim(),
+      headspaceMinBlockMinutes: settings.headspaceMinBlockMinutes.trim(),
+      headspaceCoreFrom: settings.headspaceCoreFrom.trim(),
+      headspaceCoreTo: settings.headspaceCoreTo.trim(),
+      timeBoxPrefixes: normalizeTimeBoxPrefixes(settings.timeBoxPrefixes),
       bookmarkFolderName: settings.bookmarkFolderName.trim(),
       themeOverrides: settings.themeOverrides
     },
@@ -609,6 +617,101 @@ export function SettingsPane({
               In force now: {parseMinChanges(settings.workDayMinChanges)}.
             </span>
           </label>
+
+          <SettingsHelp summary="About the headspace timeline">
+            <p>
+              Each activity holds half the window before it and half after.
+              Windows that touch merge into one block, and a block shorter than
+              the shortest block is widened to it. Every row runs 06:00 to 06:00
+              (a day starts at 06:00), and the core hours below are framed in
+              the same place on every row. Leave a field empty for its default.
+            </p>
+          </SettingsHelp>
+
+          <label className={classes.fieldLabel}>
+            Headspace window per activity (minutes)
+            <input
+              className={classes.textInput}
+              type="number"
+              min={1}
+              inputMode="numeric"
+              placeholder={String(DEFAULT_RULE.windowMinutes)}
+              value={settings.headspaceWindowMinutes}
+              onChange={(event) =>
+                onChange({
+                  ...settings,
+                  headspaceWindowMinutes: event.target.value
+                })
+              }
+            />
+            <span className={classes.helperText}>
+              In force now: {parseRule(settings).windowMinutes}.
+            </span>
+          </label>
+
+          <label className={classes.fieldLabel}>
+            Shortest headspace block (minutes)
+            <input
+              className={classes.textInput}
+              type="number"
+              min={0}
+              inputMode="numeric"
+              placeholder={String(DEFAULT_RULE.minBlockMinutes)}
+              value={settings.headspaceMinBlockMinutes}
+              onChange={(event) =>
+                onChange({
+                  ...settings,
+                  headspaceMinBlockMinutes: event.target.value
+                })
+              }
+            />
+            <span className={classes.helperText}>
+              In force now: {parseRule(settings).minBlockMinutes}.
+            </span>
+          </label>
+
+          <label className={classes.fieldLabel}>
+            Core hours start (hour, 6–23)
+            <input
+              className={classes.textInput}
+              type="number"
+              min={0}
+              inputMode="numeric"
+              placeholder={String(DEFAULT_RULE.coreFrom)}
+              value={settings.headspaceCoreFrom}
+              onChange={(event) =>
+                onChange({ ...settings, headspaceCoreFrom: event.target.value })
+              }
+            />
+            <span className={classes.helperText}>
+              In force now: {parseRule(settings).coreFrom}.
+            </span>
+          </label>
+
+          <label className={classes.fieldLabel}>
+            Core hours end (hour, 7–24)
+            <input
+              className={classes.textInput}
+              type="number"
+              min={1}
+              inputMode="numeric"
+              placeholder={String(DEFAULT_RULE.coreTo)}
+              value={settings.headspaceCoreTo}
+              onChange={(event) =>
+                onChange({ ...settings, headspaceCoreTo: event.target.value })
+              }
+            />
+            <span className={classes.helperText}>
+              In force now: {parseRule(settings).coreTo}.
+            </span>
+          </label>
+
+          <TimeBoxPrefixesEditor
+            settings={settings}
+            onChange={(timeBoxPrefixes) => {
+              onChange({ ...settings, timeBoxPrefixes });
+            }}
+          />
         </div>
       )}
 

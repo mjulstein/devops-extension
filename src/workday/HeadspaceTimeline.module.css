@@ -1,0 +1,199 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 16px 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.swatch {
+  display: inline-block;
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 2px;
+}
+
+.workItemSwatch {
+  background: var(--color-accent);
+}
+
+.bandSwatch {
+  block-size: 3px;
+  background: var(--color-text-secondary);
+}
+
+/* Label | chart | total, shared by the axis and every row so they line up. */
+.axisRow,
+.row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 90px;
+  align-items: center;
+  gap: 8px;
+}
+
+.axis {
+  display: flex;
+  font-size: 10px;
+  color: var(--color-text-subtle);
+}
+
+.tick {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.day + .day {
+  margin-block-start: 2px;
+}
+
+.dayLabel {
+  justify-self: start;
+  font-size: 12px;
+}
+
+.laneLabel {
+  padding-inline-start: 20px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.chart {
+  inline-size: 100%;
+  block-size: 46px;
+  background: var(--color-surface-sunken);
+  border-radius: 3px;
+}
+
+.subChart {
+  block-size: 30px;
+}
+
+.gridLine {
+  stroke: var(--color-border-subtle);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.workItem {
+  fill: var(--color-accent);
+}
+
+.band {
+  fill: var(--color-text-secondary);
+}
+
+.total {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.review {
+  fill: var(--color-warning);
+}
+
+.reviewSwatch {
+  background: var(--color-warning);
+}
+
+.ownPullRequest {
+  fill: var(--color-success);
+}
+
+.ownPullRequestSwatch {
+  background: var(--color-success);
+}
+
+.modeSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.modeActive {
+  background: var(--color-accent-surface-strong);
+  border-color: var(--color-accent-border);
+}
+
+/* Core hours: framed on every row in the same place. */
+.core {
+  fill: var(--color-accent-surface);
+  stroke: var(--color-accent-border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.coreTick {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.meeting {
+  fill: var(--color-text-secondary);
+}
+
+.meetingSwatch {
+  background: var(--color-text-secondary);
+}
+
+/* Drawn over the bars so a meeting can be clicked anywhere in its height. */
+.meetingBox {
+  fill: transparent;
+  stroke: var(--color-text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.meetingBox:hover {
+  fill: var(--color-surface-hover);
+  fill-opacity: 0.4;
+}
+
+/* A time box in its prefix's colour, which comes as fill and stroke. */
+.timeBox {
+  fill-opacity: 0.3;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.timeBox:hover {
+  fill-opacity: 0.5;
+}
+
+.drawable {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.selection {
+  fill: var(--color-accent);
+  fill-opacity: 0.3;
+  stroke: var(--color-accent);
+  vector-effect: non-scaling-stroke;
+}
+
+/* The current time on today's row: a V at the top and a thin line down. */
+.now {
+  fill: var(--color-danger);
+  stroke: var(--color-danger);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}

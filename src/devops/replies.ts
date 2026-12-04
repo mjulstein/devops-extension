@@ -135,6 +135,38 @@ export function evaluateThread(
   };
 }
 
+/**
+ * An open pull request thread the user has written in, whoever wrote last: it
+ * stays a loose end until somebody resolves or deletes it.
+ */
+export function openThreadOf(
+  thread: ReplyThread,
+  who: ReplyIdentity
+): Reply | null {
+  if (
+    !thread.key.startsWith('pr:') ||
+    !thread.comments.some((c) => isAuthor(c, who))
+  ) {
+    return null;
+  }
+  const last = thread.comments
+    .filter((c) => c.at !== '')
+    .sort((a, b) => (a.at < b.at ? -1 : 1))
+    .at(-1);
+  if (!last) {
+    return null;
+  }
+  return {
+    key: thread.key,
+    title: thread.title,
+    url: thread.url,
+    lastAuthor: last.authorName,
+    lastAt: last.at,
+    excerpt: excerpt(last.content),
+    mention: false
+  };
+}
+
 /** Mentions first, then newest. */
 export function sortReplies(replies: Reply[]): Reply[] {
   return [...replies].sort((a, b) =>
