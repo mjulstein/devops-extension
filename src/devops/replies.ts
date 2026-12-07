@@ -97,6 +97,23 @@ export function excerpt(content: string, max = 140): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
+const AUTOMATED_TEXT = [
+  /^Mentioned in !\d+$/,
+  /^Completing Pull Request \d+ and the associated work items\.?$/
+];
+
+/**
+ * A note the server writes, not a person: a build service author, or the
+ * link and completion notes a pull request leaves, even in the user's name.
+ */
+export function isAutomated(comment: ThreadComment): boolean {
+  if (/^Build\\/i.test(comment.authorUniqueName)) {
+    return true;
+  }
+  const text = excerpt(comment.content, Infinity);
+  return AUTOMATED_TEXT.some((pattern) => pattern.test(text));
+}
+
 /** The reply a thread holds for the user, if any, at or after `since`. */
 export function evaluateThread(
   thread: ReplyThread,
@@ -104,7 +121,7 @@ export function evaluateThread(
   since: string
 ): Reply | null {
   const comments = thread.comments
-    .filter((c) => c.at !== '')
+    .filter((c) => c.at !== '' && !isAutomated(c))
     .sort((a, b) => (a.at < b.at ? -1 : 1));
   if (comments.length === 0) {
     return null;

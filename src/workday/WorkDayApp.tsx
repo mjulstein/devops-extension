@@ -631,70 +631,35 @@ export function WorkDayApp() {
           )}
 
           <main className={classes.columns}>
-            <section className={classes.column} aria-label="What was done">
-              <DayNotes
-                tasks={dayNotes.tasks}
-                dates={spanDates}
-                today={today}
-                error={dayNotes.error}
-                isBusy={dayNotes.isBusy}
-                onAdd={dayNotes.addEntry}
-              />
-              <h2 className={classes.sectionTitle}>What was done</h2>
-              <div role="list">
-                {summaries.map((summary) =>
-                  rowFor(summary.id, summary.actions.join(', '))
-                )}
-              </div>
-              <PullRequestGroup
-                title="Your PRs"
-                items={pullRequests.items.filter((pr) => pr.ownedByMe)}
-                mode={mode}
-              />
-              <PullRequestGroup
-                title="Reviewed"
-                items={pullRequests.items.filter((pr) => !pr.ownedByMe)}
-                mode={mode}
-              />
-            </section>
-
-            <div className={classes.right}>
-              <section className={classes.column} aria-label="Loose ends">
-                <h2 className={classes.sectionTitle}>Loose ends</h2>
-                {replies.error && (
-                  <p className={classes.error}>{replies.error}</p>
-                )}
-                {replies.isLoading && (
-                  <p className={classes.note}>Reading recent threads…</p>
-                )}
-                <LooseEndGroup title="Mentioned you, no answer yet">
-                  {replies.mentions.map((reply) => replyRow(reply))}
-                </LooseEndGroup>
-                <LooseEndGroup title="Replied to you (last 14 days)">
-                  {replies.replies.map((reply) => replyRow(reply))}
-                </LooseEndGroup>
-                {workDay.isToday && (
-                  <LooseEndGroup title="Open PR threads you are in">
-                    {replies.openThreads.map((reply) => replyRow(reply, false))}
-                  </LooseEndGroup>
-                )}
-                <LooseEndGroup title="Still in the state you moved them to">
-                  {looseEnds.stillInState.map((id) =>
-                    rowFor(id, undefined, true)
+            {/* Quick tasks sit under what was done, so a follow-up drafted from
+                a loose end is in view rather than under the loose ends. */}
+            <div className={classes.stack}>
+              <section className={classes.column} aria-label="What was done">
+                <DayNotes
+                  tasks={dayNotes.tasks}
+                  dates={spanDates}
+                  today={today}
+                  error={dayNotes.error}
+                  isBusy={dayNotes.isBusy}
+                  onAdd={dayNotes.addEntry}
+                />
+                <h2 className={classes.sectionTitle}>What was done</h2>
+                <div role="list">
+                  {summaries.map((summary) =>
+                    rowFor(summary.id, summary.actions.join(', '))
                   )}
-                </LooseEndGroup>
-                <LooseEndGroup title="Created with no parent">
-                  {looseEnds.createdWithoutParent.map((id) =>
-                    rowFor(id, undefined, true)
-                  )}
-                </LooseEndGroup>
-                <LooseEndGroup title="Handed over">
-                  {looseEnds.handedOver.map((id) =>
-                    rowFor(id, workDay.items.get(id)?.assignedTo, true)
-                  )}
-                </LooseEndGroup>
+                </div>
+                <PullRequestGroup
+                  title="Your PRs"
+                  items={pullRequests.items.filter((pr) => pr.ownedByMe)}
+                  mode={mode}
+                />
+                <PullRequestGroup
+                  title="Reviewed"
+                  items={pullRequests.items.filter((pr) => !pr.ownedByMe)}
+                  mode={mode}
+                />
               </section>
-
               <section className={classes.column} aria-label="Quick tasks">
                 <h2 className={classes.sectionTitle}>Quick tasks</h2>
                 {quick.error && <p className={classes.error}>{quick.error}</p>}
@@ -728,6 +693,42 @@ export function WorkDayApp() {
                 />
               </section>
             </div>
+
+            <section className={classes.column} aria-label="Loose ends">
+              <h2 className={classes.sectionTitle}>Loose ends</h2>
+              {replies.error && (
+                <p className={classes.error}>{replies.error}</p>
+              )}
+              {replies.isLoading && (
+                <p className={classes.note}>Reading recent threads…</p>
+              )}
+              <LooseEndGroup title="Mentioned you, no answer yet">
+                {replies.mentions.map((reply) => replyRow(reply))}
+              </LooseEndGroup>
+              <LooseEndGroup title="Replied to you (last 14 days)">
+                {replies.replies.map((reply) => replyRow(reply))}
+              </LooseEndGroup>
+              {workDay.isToday && (
+                <LooseEndGroup title="Open PR threads you are in">
+                  {replies.openThreads.map((reply) => replyRow(reply, false))}
+                </LooseEndGroup>
+              )}
+              <LooseEndGroup title="Still in the state you moved them to">
+                {looseEnds.stillInState.map((id) =>
+                  rowFor(id, undefined, true)
+                )}
+              </LooseEndGroup>
+              <LooseEndGroup title="Created with no parent">
+                {looseEnds.createdWithoutParent.map((id) =>
+                  rowFor(id, undefined, true)
+                )}
+              </LooseEndGroup>
+              <LooseEndGroup title="Handed over">
+                {looseEnds.handedOver.map((id) =>
+                  rowFor(id, workDay.items.get(id)?.assignedTo, true)
+                )}
+              </LooseEndGroup>
+            </section>
           </main>
         </div>
         <PanelDock />

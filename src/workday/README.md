@@ -32,7 +32,8 @@ no working day is remembered in `chrome.storage.local` under
 ## Files
 
 - `WorkDayApp.tsx` + `WorkDayApp.module.css` — the page: heading, the day's
-  items on the left, loose ends top right, quick tasks bottom right.
+  items top left with quick tasks under them, so a drafted follow-up is in
+  view, and loose ends down the right.
 - `headspace.ts` — the headspace rule, pure and source-blind: each point
   holds a window (±7.5 min by default), touching windows merge into blocks,
   a block under the minimum (30 min) is widened to it, and the blocks sum to
@@ -141,7 +142,9 @@ no working day is remembered in `chrome.storage.local` under
   and lasts until a newer message. On today, **Open PR threads you are in**:
   every active or pending PR thread the user wrote in (`openThreadOf`), from
   the same thread reads, with no **✓ Seen**, gone only once resolved or
-  deleted. Logic in
+  deleted. Automated notes (a build service author, or a PR's "Mentioned in"
+  and "Completing Pull Request" notes, even in the user's name) are neither
+  the user's word nor a reply (`isAutomated`). Logic in
   [`src/devops/replies.ts`](../devops/replies.ts), calls in
   [`src/devops/repliesApi.ts`](../devops/repliesApi.ts).
 - `useWorkDay.ts` — loading, the window search and Back / Forward.

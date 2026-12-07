@@ -53,6 +53,41 @@ describe('evaluateThread', () => {
     ).toBeNull();
   });
 
+  it('ignores pull request link and completion notes on both sides', () => {
+    const bot: ThreadComment = {
+      ...c('Build', '2026-11-20', '<p>Mentioned in !44802</p>'),
+      authorUniqueName: 'Build\\abc'
+    };
+    expect(
+      evaluateThread(
+        thread([
+          c('me', '2026-11-10', 'Mentioned in !42989'),
+          c(
+            'me',
+            '2026-11-10',
+            'Completing Pull Request 42989 and the associated work items.'
+          ),
+          bot
+        ]),
+        ME,
+        SINCE
+      )
+    ).toBeNull();
+  });
+
+  it('still counts a person replying after automated notes', () => {
+    const r = evaluateThread(
+      thread([
+        c('me', '2026-11-10'),
+        c('Ann', '2026-11-12', 'ok'),
+        c('Ann', '2026-11-13', 'Mentioned in !5')
+      ]),
+      ME,
+      SINCE
+    );
+    expect(r).toMatchObject({ lastAuthor: 'Ann', excerpt: 'ok' });
+  });
+
   it('ignores a thread I never joined and was not mentioned in', () => {
     expect(
       evaluateThread(thread([c('Ann', '2026-11-10')]), ME, SINCE)
