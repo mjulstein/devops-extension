@@ -20,3 +20,6 @@ export function isFavoritesShortcut(event: Key): boolean {
 
 /** The message the service worker sends when Ctrl+. is pressed on the dashboard. */
 export const SHOW_FAVORITES_HERE = 'SHOW_FAVORITES_HERE';
+
+/** Sent when the dashboard is asked for while already open: refetch today. */
+export const REFRESH_WORK_DAY_TODAY = 'REFRESH_WORK_DAY_TODAY';

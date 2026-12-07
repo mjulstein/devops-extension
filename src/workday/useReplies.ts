@@ -23,12 +23,18 @@ async function loadSeen(): Promise<SeenMarks> {
  * Threads waiting on the user over the last 14 days. Independent of the day
  * on screen: a reply is a loose end whichever day it is looked at from.
  */
-export function useReplies(settings: Settings | null) {
+export function useReplies(
+  settings: Settings | null,
+  /** Bumped to fetch again. */
+  refresh = 0
+) {
   const [replies, setReplies] = useState<Reply[]>([]);
   const [openThreads, setOpenThreads] = useState<Reply[]>([]);
   const [seen, setSeen] = useState<SeenMarks>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** A fetch over lists already shown, which stay usable meanwhile. */
+  const [refreshed, setRefreshed] = useState(0);
 
   useEffect(() => {
     void loadSeen().then(setSeen);
@@ -61,13 +67,14 @@ export function useReplies(settings: Settings | null) {
       } finally {
         if (!cancelled) {
           setIsLoading(false);
+          setRefreshed(refresh);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [settings]);
+  }, [settings, refresh]);
 
   const markSeen = useCallback(
     async (reply: Reply) => {
@@ -91,6 +98,7 @@ export function useReplies(settings: Settings | null) {
       (r) => !visible.some((v) => v.key === r.key)
     ),
     isLoading,
+    isRefreshing: refreshed < refresh,
     error,
     markSeen
   };

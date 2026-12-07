@@ -75,6 +75,10 @@ export interface WorkDayState {
   isLoading: boolean;
   error: string | null;
   canGoForward: boolean;
+  /** Refetches today's changes; older days keep what was loaded. */
+  refreshToday: () => Promise<void>;
+  /** Puts today on screen. */
+  goToday: () => void;
   back: () => void;
   forward: () => void;
 }
@@ -188,6 +192,39 @@ export function useWorkDay(): WorkDayState {
     });
   }, [searchFrom, today, yesterday]);
 
+  const refreshToday = useCallback(async () => {
+    if (!settings) {
+      return;
+    }
+    try {
+      const response = await fetchWindow(settings, { from: today, to: today });
+      if (!response.ok) {
+        setError(response.error);
+        return;
+      }
+      const { result } = response;
+      setError(null);
+      setChanges((previous) => [
+        ...previous.filter((c) => dayKey(new Date(c.at)) !== today),
+        ...result.changes
+      ]);
+      setItems((previous) => {
+        const next = new Map(previous);
+        for (const item of result.items) {
+          next.set(item.id, item);
+        }
+        return next;
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
+  }, [settings, today]);
+
+  const goToday = useCallback(() => {
+    setDay(today);
+    setEmptyWindow(null);
+  }, [today]);
+
   const loadedDays = useMemo(
     () =>
       searchedFrom
@@ -260,6 +297,8 @@ export function useWorkDay(): WorkDayState {
     isLoading,
     error,
     canGoForward: newer !== undefined,
+    refreshToday,
+    goToday,
     back,
     forward
   };

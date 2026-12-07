@@ -15,6 +15,7 @@ import {
   type DayItemSummary
 } from '@/devops/workDay';
 import type { ActivityItem } from '@/devops/workDayApi';
+import { useTodayRefresh } from './useTodayRefresh';
 import { useWorkDay } from './useWorkDay';
 import { useQuickTasksFeed } from './useQuickTasksFeed';
 import { useReplies } from './useReplies';
@@ -151,9 +152,10 @@ export function WorkDayApp() {
   } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const replies = useReplies(workDay.settings);
   const [now] = useState(() => Date.now());
   const today = dayKey(new Date(now));
+  const refresh = useTodayRefresh(today, workDay.goToday);
+  const replies = useReplies(workDay.settings, refresh);
   const spanDates: string[] = [];
   if (workDay.span) {
     for (let d = workDay.span.from; d <= workDay.span.to; d = addDays(d, 1)) {
@@ -165,8 +167,29 @@ export function WorkDayApp() {
   const pullRequests = usePullRequestDay(
     workDay.settings,
     workDay.span,
-    mode === 'commits'
+    mode === 'commits',
+    refresh
   );
+  // Asked for again from the favorites: today's lists are fetched afresh.
+  const reloadersRef = useRef<(() => Promise<void> | void)[]>([]);
+  reloadersRef.current = [
+    workDay.refreshToday,
+    quick.reload,
+    meetings.reload,
+    dayNotes.reload
+  ];
+  // What is on screen stays usable until the new data is in.
+  const [reloaded, setReloaded] = useState(0);
+  useEffect(() => {
+    if (refresh === 0) {
+      return;
+    }
+    void Promise.allSettled(
+      reloadersRef.current.map(async (reload) => reload())
+    ).then(() => setReloaded((n) => Math.max(n, refresh)));
+  }, [refresh]);
+  const isRefreshing =
+    reloaded < refresh || replies.isRefreshing || pullRequests.isRefreshing;
   const rule = workDay.settings ? parseRule(workDay.settings) : DEFAULT_RULE;
   const prefixes = normalizeTimeBoxPrefixes(
     workDay.settings?.timeBoxPrefixes ?? DEFAULT_TIME_BOX_PREFIXES
@@ -382,6 +405,15 @@ export function WorkDayApp() {
                       : lastChangeDay && lastChangeDay !== workDay.day
                         ? `${formatDay(workDay.day)} – ${formatDay(lastChangeDay)}`
                         : formatDay(workDay.day)}
+                    {isRefreshing && (
+                      <span
+                        className={classes.pending}
+                        role="status"
+                        title="Fetching today's data; what is shown stays usable"
+                      >
+                        ⟳ updating…
+                      </span>
+                    )}
                   </h1>
                   <p className={classes.context}>
                     {plural(changeCount, 'change', 'changes')} across{' '}

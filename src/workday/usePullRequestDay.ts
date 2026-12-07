@@ -14,11 +14,15 @@ export function usePullRequestDay(
   settings: Settings | null,
   span: DayRange | null,
   /** Read the commits on the user's own PRs too. */
-  commits: boolean
+  commits: boolean,
+  /** Bumped to fetch again; a cached past span is unaffected. */
+  refresh = 0
 ) {
   const [items, setItems] = useState<PullRequestDayItem[]>([]);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A fetch over items already shown, which stay on screen meanwhile. */
+  const [refreshed, setRefreshed] = useState(0);
 
   const from = span?.from ?? null;
   const to = span?.to ?? null;
@@ -60,19 +64,26 @@ export function usePullRequestDay(
         setError(response.error);
       }
       setLoadedFor(`${from}|${to}|${String(commits)}`);
+      setRefreshed(refresh);
     })();
     return () => {
       cancelled = true;
     };
-  }, [settings, from, to, commits, cacheKey, cached]);
+  }, [settings, from, to, commits, cacheKey, cached, refresh]);
 
   if (cached) {
-    return { items: cached, isLoading: false, error: null };
+    return {
+      items: cached,
+      isLoading: false,
+      isRefreshing: false,
+      error: null
+    };
   }
   const current = key !== null && loadedFor === key;
   return {
     items: current ? items : [],
     isLoading: key !== null && !current,
+    isRefreshing: current && refreshed < refresh,
     error: current ? error : null
   };
 }

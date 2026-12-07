@@ -11,7 +11,13 @@ odd stray comment fall away by themselves. A day runs from 06:00 to 06:00, so
 work after midnight counts with the evening before (`DAY_START_HOUR` in
 `src/devops/workDay.ts`). The dashboard opens on **today**, fetched fresh
 and never recorded as empty since it is still changing; meanwhile the search
-for the last working day starts at yesterday and covers 15 days. **← Back**
+for the last working day starts at yesterday and covers 15 days. Asking
+for the dashboard again with `!` while it is open refetches today's lists
+(`useTodayRefresh.ts`); older days keep what was loaded, and a page left open
+past the day's start reloads onto the new today. So does `!` pressed within
+2 seconds of the window taking focus, which also puts today on screen. While
+that fetch runs, what is shown stays usable and the heading reads **⟳
+updating…**. **← Back**
 and **Forward →** step between today and the working days, and Back past the
 last one searches the 15 days before. A working day takes the
 quiet days after it along, up to the next working day or yesterday, so a few
@@ -127,7 +133,7 @@ no working day is remembered in `chrome.storage.local` under
   Save, Skip this day, Remove (the line, or the task when it is its only one),
   **Join** when the task or invite has a Teams join link, and **Open in
   Teams**, which only opens Teams' own form.
-- `useOwnPullRequestMode.ts` — the timeline's *opened + comments / commits*
+- `useOwnPullRequestMode.ts` — the timeline's _opened + comments / commits_
   switch, remembered browser-locally (`workDayOwnPullRequestMode`).
 - `useReplies.ts` — the **Mentioned you** / **Replied to you** groups: threads
   from the last 14 days, independent of Back / Forward, read through

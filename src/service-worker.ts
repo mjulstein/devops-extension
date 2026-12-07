@@ -56,7 +56,10 @@ import {
 } from './devops/meetingTasks';
 import { fetchPullRequestDay } from './devops/pullRequestDay';
 import { fetchWindowActivity } from './devops/workDayApi';
-import { SHOW_FAVORITES_HERE } from './workday/dashboardKeys';
+import {
+  REFRESH_WORK_DAY_TODAY,
+  SHOW_FAVORITES_HERE
+} from './workday/dashboardKeys';
 import {
   LOADED_AT_KEY,
   REOPEN_AFTER_RELOAD_KEY
@@ -738,9 +741,11 @@ async function findSingletonWindowTabs(
  * Opens one of these pages in its own window, or raises the one already open.
  *
  * Any extra copy that has appeared regardless is closed, so the rule holds even
- * if a window was restored by the browser on startup.
+ * if a window was restored by the browser on startup. True when one was raised.
  */
-async function openSingletonWindow(name: SingletonWindowName): Promise<void> {
+async function openSingletonWindow(
+  name: SingletonWindowName
+): Promise<boolean> {
   if (name === 'palette') {
     await setPalettePinned(false);
     await markPaletteOpened();
@@ -766,7 +771,7 @@ async function openSingletonWindow(name: SingletonWindowName): Promise<void> {
         state: 'normal'
       });
     }
-    return;
+    return true;
   }
 
   const stored = await chrome.storage.local.get(boundsKey);
@@ -782,6 +787,7 @@ async function openSingletonWindow(name: SingletonWindowName): Promise<void> {
       ? bounds
       : { ...defaults, ...(await centredOnCurrentWindow(defaults)) })
   });
+  return false;
 }
 
 /**
@@ -1728,7 +1734,15 @@ chrome.runtime.onMessage.addListener(
 
     if (message.type === 'OPEN_WORK_DAY_DASHBOARD') {
       openSingletonWindow('workDay')
-        .then(() => sendResponse({ ok: true, result: null }))
+        .then((raised) => {
+          // Asking for the dashboard again means today is wanted fresh.
+          if (raised) {
+            chrome.runtime
+              .sendMessage({ type: REFRESH_WORK_DAY_TODAY })
+              .catch(() => undefined);
+          }
+          sendResponse({ ok: true, result: null });
+        })
         .catch((error: Error) =>
           sendResponse({ ok: false, error: error.message })
         );
