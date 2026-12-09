@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { WorkItem } from '@/types';
 import { Button } from '@/sidepanel/atoms/Button';
@@ -16,6 +17,8 @@ import {
 } from '@/devops/workDay';
 import type { ActivityItem } from '@/devops/workDayApi';
 import { useTodayRefresh } from './useTodayRefresh';
+import { useQuickTaskDetails } from './useQuickTaskDetails';
+import { QuickTaskDetailsCard } from './QuickTaskDetailsCard';
 import { useWorkDay } from './useWorkDay';
 import { useQuickTasksFeed } from './useQuickTasksFeed';
 import { useReplies } from './useReplies';
@@ -156,6 +159,12 @@ export function WorkDayApp() {
   const today = dayKey(new Date(now));
   const refresh = useTodayRefresh(today, workDay.goToday);
   const replies = useReplies(workDay.settings, refresh);
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const selectedTask = useQuickTaskDetails(
+    workDay.settings,
+    selectedTaskId,
+    quick.reload
+  );
   const spanDates: string[] = [];
   if (workDay.span) {
     for (let d = workDay.span.from; d <= workDay.span.to; d = addDays(d, 1)) {
@@ -631,68 +640,32 @@ export function WorkDayApp() {
           )}
 
           <main className={classes.columns}>
-            {/* Quick tasks sit under what was done, so a follow-up drafted from
-                a loose end is in view rather than under the loose ends. */}
-            <div className={classes.stack}>
-              <section className={classes.column} aria-label="What was done">
-                <DayNotes
-                  tasks={dayNotes.tasks}
-                  dates={spanDates}
-                  today={today}
-                  error={dayNotes.error}
-                  isBusy={dayNotes.isBusy}
-                  onAdd={dayNotes.addEntry}
-                />
-                <h2 className={classes.sectionTitle}>What was done</h2>
-                <div role="list">
-                  {summaries.map((summary) =>
-                    rowFor(summary.id, summary.actions.join(', '))
-                  )}
-                </div>
-                <PullRequestGroup
-                  title="Your PRs"
-                  items={pullRequests.items.filter((pr) => pr.ownedByMe)}
-                  mode={mode}
-                />
-                <PullRequestGroup
-                  title="Reviewed"
-                  items={pullRequests.items.filter((pr) => !pr.ownedByMe)}
-                  mode={mode}
-                />
-              </section>
-              <section className={classes.column} aria-label="Quick tasks">
-                <h2 className={classes.sectionTitle}>Quick tasks</h2>
-                {quick.error && <p className={classes.error}>{quick.error}</p>}
-                {quick.noteUrl && (
-                  <p className={classes.draftLink}>
-                    Description will link to {quick.noteUrl}{' '}
-                    <Button
-                      onClick={quick.dropNoteUrl}
-                      description="Create the task without this link"
-                    >
-                      ✕
-                    </Button>
-                  </p>
+            <section className={classes.column} aria-label="What was done">
+              <DayNotes
+                tasks={dayNotes.tasks}
+                dates={spanDates}
+                today={today}
+                error={dayNotes.error}
+                isBusy={dayNotes.isBusy}
+                onAdd={dayNotes.addEntry}
+              />
+              <h2 className={classes.sectionTitle}>What was done</h2>
+              <div role="list">
+                {summaries.map((summary) =>
+                  rowFor(summary.id, summary.actions.join(', '))
                 )}
-                <QuickTaskList
-                  items={quick.items}
-                  pinnedIds={quick.pinnedIds}
-                  parentId={quick.parentId}
-                  title={quick.title}
-                  isActionDisabled={quick.isBusy}
-                  linkExternal
-                  onTitleChange={quick.setTitle}
-                  onCreate={quick.onCreate}
-                  // There is no page behind this window to name a task after, so
-                  // an empty title creates nothing rather than "Last working day".
-                  onCreateFromPage={() => Promise.resolve()}
-                  canCreateFromPage={quick.parentId !== null}
-                  onTogglePin={quick.onTogglePin}
-                  archiveId={quick.archiveId}
-                  onArchive={quick.onArchive}
-                />
-              </section>
-            </div>
+              </div>
+              <PullRequestGroup
+                title="Your PRs"
+                items={pullRequests.items.filter((pr) => pr.ownedByMe)}
+                mode={mode}
+              />
+              <PullRequestGroup
+                title="Reviewed"
+                items={pullRequests.items.filter((pr) => !pr.ownedByMe)}
+                mode={mode}
+              />
+            </section>
 
             <section className={classes.column} aria-label="Loose ends">
               <h2 className={classes.sectionTitle}>Loose ends</h2>
@@ -728,6 +701,66 @@ export function WorkDayApp() {
                   rowFor(id, workDay.items.get(id)?.assignedTo, true)
                 )}
               </LooseEndGroup>
+            </section>
+            {/* Shown only with a task selected; closing it gives the row
+                back to the list. */}
+            {selectedTaskId !== null && (
+              <section
+                className={classes.column}
+                aria-label="Selected quick task"
+              >
+                <div className={classes.cardHeader}>
+                  <h2 className={classes.sectionTitle}>Selected quick task</h2>
+                  <Button
+                    variant="quiet"
+                    size="compact"
+                    icon="✕"
+                    description="Close"
+                    onClick={() => setSelectedTaskId(null)}
+                  />
+                </div>
+                <QuickTaskDetailsCard task={selectedTask} />
+              </section>
+            )}
+            <section
+              className={clsx(
+                classes.column,
+                selectedTaskId === null && classes.fullRow
+              )}
+              aria-label="Quick tasks"
+            >
+              <h2 className={classes.sectionTitle}>Quick tasks</h2>
+              {quick.error && <p className={classes.error}>{quick.error}</p>}
+              {quick.noteUrl && (
+                <p className={classes.draftLink}>
+                  Description will link to {quick.noteUrl}{' '}
+                  <Button
+                    onClick={quick.dropNoteUrl}
+                    description="Create the task without this link"
+                  >
+                    ✕
+                  </Button>
+                </p>
+              )}
+              <QuickTaskList
+                items={quick.items}
+                pinnedIds={quick.pinnedIds}
+                parentId={quick.parentId}
+                title={quick.title}
+                isActionDisabled={quick.isBusy}
+                linkExternal
+                onTitleChange={quick.setTitle}
+                onCreate={quick.onCreate}
+                // There is no page behind this window to name a task after, so
+                // an empty title creates nothing rather than "Last working day".
+                onCreateFromPage={() => Promise.resolve()}
+                canCreateFromPage={quick.parentId !== null}
+                onTogglePin={quick.onTogglePin}
+                archiveId={quick.archiveId}
+                onArchive={quick.onArchive}
+                selectedId={selectedTaskId}
+                onSelect={setSelectedTaskId}
+              />
             </section>
           </main>
         </div>

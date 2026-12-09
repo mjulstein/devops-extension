@@ -32,8 +32,16 @@ no working day is remembered in `chrome.storage.local` under
 ## Files
 
 - `WorkDayApp.tsx` + `WorkDayApp.module.css` — the page: heading, the day's
-  items top left with quick tasks under them, so a drafted follow-up is in
-  view, and loose ends down the right.
+  items top left, loose ends top right, and quick tasks along the bottom, in
+  a 2×2 grid that fills the window: the page never scrolls, each card does.
+  Clicking a quick task opens **Selected quick task** bottom left, with its
+  ✕ to close it and give the row back to the list.
+- `QuickTaskDetailsCard.tsx` + `useQuickTaskDetails.ts` — the selected quick
+  task: a state select (In Progress / Done / Removed) at the top and its
+  description, edited in place and saved as HTML, mentions stripped
+  (`src/devops/quickTaskDetails.ts`, `FETCH_QUICK_TASK_DETAILS`,
+  `SAVE_QUICK_TASK_DESCRIPTION`, `SET_QUICK_TASK_STATE`). The editor starts
+  from what `RichText` draws, so nothing is injected.
 - `headspace.ts` — the headspace rule, pure and source-blind: each point
   holds a window (±7.5 min by default), touching windows merge into blocks,
   a block under the minimum (30 min) is widened to it, and the blocks sum to

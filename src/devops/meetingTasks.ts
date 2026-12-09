@@ -110,7 +110,7 @@ export async function fetchMeetingTasks(
   return tasks;
 }
 
-async function patchFields(
+export async function patchFields(
   organization: string,
   project: string,
   id: number,

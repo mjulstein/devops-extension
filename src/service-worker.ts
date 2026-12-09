@@ -54,6 +54,11 @@ import {
   removeMeetingTask,
   updateMeetingTask
 } from './devops/meetingTasks';
+import {
+  fetchQuickTaskDetails,
+  saveQuickTaskDescription,
+  setQuickTaskState
+} from './devops/quickTaskDetails';
 import { fetchPullRequestDay } from './devops/pullRequestDay';
 import { fetchWindowActivity } from './devops/workDayApi';
 import {
@@ -1189,6 +1194,18 @@ type RuntimeMessage =
       payload: { settings: Settings; id: number };
     }
   | {
+      type: 'FETCH_QUICK_TASK_DETAILS';
+      payload: { settings: Settings; id: number };
+    }
+  | {
+      type: 'SAVE_QUICK_TASK_DESCRIPTION';
+      payload: { settings: Settings; id: number; description: string };
+    }
+  | {
+      type: 'SET_QUICK_TASK_STATE';
+      payload: { settings: Settings; id: number; state: string };
+    }
+  | {
       type: 'FETCH_QUICK_TASKS';
       payload: FetchWorkItemsRequest;
     }
@@ -2105,6 +2122,50 @@ chrome.runtime.onMessage.addListener(
       resolveWorkItemsContext(settings)
         .then((context) =>
           removeMeetingTask(context.organization, context.project, id)
+        )
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'FETCH_QUICK_TASK_DETAILS') {
+      const { settings, id } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          fetchQuickTaskDetails(context.organization, context.project, id)
+        )
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'SAVE_QUICK_TASK_DESCRIPTION') {
+      const { settings, id, description } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          saveQuickTaskDescription(
+            context.organization,
+            context.project,
+            id,
+            description
+          )
+        )
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'SET_QUICK_TASK_STATE') {
+      const { settings, id, state } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          setQuickTaskState(context.organization, context.project, id, state)
         )
         .then(() => sendResponse({ ok: true, result: null }))
         .catch((error: Error) =>
