@@ -640,7 +640,14 @@ export function WorkDayApp() {
           )}
 
           <main className={classes.columns}>
-            <section className={classes.column} aria-label="What was done">
+            <section
+              className={clsx(
+                classes.column,
+                classes.doneCell,
+                selectedTaskId === null && classes.fullColumn
+              )}
+              aria-label="What was done"
+            >
               <DayNotes
                 tasks={dayNotes.tasks}
                 dates={spanDates}
@@ -667,7 +674,10 @@ export function WorkDayApp() {
               />
             </section>
 
-            <section className={classes.column} aria-label="Loose ends">
+            <section
+              className={clsx(classes.column, classes.looseCell)}
+              aria-label="Loose ends"
+            >
               <h2 className={classes.sectionTitle}>Loose ends</h2>
               {replies.error && (
                 <p className={classes.error}>{replies.error}</p>
@@ -702,11 +712,11 @@ export function WorkDayApp() {
                 )}
               </LooseEndGroup>
             </section>
-            {/* Shown only with a task selected; closing it gives the row
-                back to the list. */}
+            {/* Shown only with a task selected; closing it gives the left
+                column back to what was done. */}
             {selectedTaskId !== null && (
               <section
-                className={classes.column}
+                className={clsx(classes.column, classes.taskCell)}
                 aria-label="Selected quick task"
               >
                 <div className={classes.cardHeader}>
@@ -723,10 +733,7 @@ export function WorkDayApp() {
               </section>
             )}
             <section
-              className={clsx(
-                classes.column,
-                selectedTaskId === null && classes.fullRow
-              )}
+              className={clsx(classes.column, classes.quickCell)}
               aria-label="Quick tasks"
             >
               <h2 className={classes.sectionTitle}>Quick tasks</h2>

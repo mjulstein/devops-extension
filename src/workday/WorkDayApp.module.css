@@ -88,8 +88,25 @@
   background: var(--color-surface-raised);
 }
 
-.fullRow {
-  grid-column: 1 / -1;
+/* Placed explicitly, so a cell coming and going moves nothing else. */
+.doneCell {
+  grid-area: 1 / 1;
+}
+
+.fullColumn {
+  grid-row: 1 / -1;
+}
+
+.taskCell {
+  grid-area: 2 / 1;
+}
+
+.looseCell {
+  grid-area: 1 / 2;
+}
+
+.quickCell {
+  grid-area: 2 / 2;
 }
 
 .cardHeader {

@@ -105,7 +105,7 @@ export function QuickTaskDetailsCard({ task }: Props) {
             {details.description.trim() === '' ? (
               <p className={classes.note}>No description.</p>
             ) : (
-              <RichText html={details.description} />
+              <RichText html={details.description} linkify />
             )}
           </div>
           <div className={classes.actions}>
