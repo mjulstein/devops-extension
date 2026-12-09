@@ -152,6 +152,11 @@ describe('stripMentions', () => {
     expect(stripMentions('wow! 3 #')).toBe('wow! 3 #');
   });
 
+  it('drops the marks written as entities and keeps other entities whole', () => {
+    expect(stripMentions('see &#35;12 and &#x21;3')).toBe('see 12 and 3');
+    expect(stripMentions('a&#160;b &amp; #7')).toBe('a&#160;b &amp; 7');
+  });
+
   it('keeps titles free of mentions', () => {
     expect(buildQuickTaskTitle('Review !77 for #12')).toBe('Review 77 for 12');
   });

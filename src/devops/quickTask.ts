@@ -34,7 +34,13 @@ const MAX_TITLE_LENGTH = 255;
  * left alone: a hyperlink is not a mention.
  */
 export function stripMentions(text: string): string {
-  return text.replace(/[#!]+(?=\d)/g, '');
+  return (
+    text
+      // The same marks written as HTML entities, which render as mentions too.
+      .replace(/(?:&#(?:35|33|x23|x21);)+(?=\d)/gi, '')
+      // A numeric entity such as &#160; is left whole.
+      .replace(/(?<!&)[#!]+(?=\d)/g, '')
+  );
 }
 
 export function buildQuickTaskTitle(pageTitle: string): string {
@@ -132,6 +138,14 @@ export interface QuickTaskRequest {
    * drafted on the dashboard; a plain hyperlink, never a mention or relation.
    */
   noteUrl?: string;
+  /**
+   * A whole description (HTML) to write instead of the page or note link.
+   * Used by meetings, whose time lives in a line of it. Mentions are stripped
+   * from it like everywhere else.
+   */
+  description?: string;
+  /** Tags to set, `;`-separated, such as `meeting`. */
+  tags?: string;
   pageTitle: string;
   pageUrl: string;
   /** Explicit assignee override; falls back to the signed-in identity. */
@@ -193,14 +207,25 @@ export async function createQuickTask(
 
   // A typed task has no originating page, so it gets no link unless one was
   // handed over with it.
-  const description = typedTitle
-    ? buildQuickTaskDescription(typedTitle, request.noteUrl ?? '')
-    : buildQuickTaskDescription(pageTitle, pageUrl);
+  const description =
+    request.description !== undefined
+      ? stripMentions(request.description)
+      : typedTitle
+        ? buildQuickTaskDescription(typedTitle, request.noteUrl ?? '')
+        : buildQuickTaskDescription(pageTitle, pageUrl);
   if (description) {
     operations.push({
       op: 'add',
       path: '/fields/System.Description',
       value: description
+    });
+  }
+
+  if (request.tags?.trim()) {
+    operations.push({
+      op: 'add',
+      path: '/fields/System.Tags',
+      value: request.tags.trim()
     });
   }
 

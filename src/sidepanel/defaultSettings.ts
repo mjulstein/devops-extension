@@ -10,5 +10,10 @@ export const defaultSettings: Settings = {
   staleTabDays: '',
   bookmarkFolderName: '',
   workDayMinChanges: '',
+  headspaceWindowMinutes: '',
+  headspaceMinBlockMinutes: '',
+  headspaceCoreFrom: '',
+  headspaceCoreTo: '',
+  timeBoxPrefixes: [{ prefix: 'Meeting', color: '' }],
   themeOverrides: { light: {}, dark: {} }
 };

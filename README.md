@@ -116,16 +116,46 @@ meant to be parked down the side of a screen; there is only ever one of it, and
 it closes when you close it.
 
 Typing **!** alone in the favorites search opens the **last working day**
-dashboard in a window of its own: the last day with at least N of your own
+dashboard in a window of its own. It opens on today, so far; **← Back** goes to
+your last working day: the last day with at least N of your own
 work-item changes (Settings → **Insights**, default 3), so weekends and
 vacations are skipped. A few changes on the days after it, such as a weekend,
 are joined to that day's screen. It lists what you did to each item, what the day left
 open (items still in the state you moved them to, items created with no parent,
 handovers), and your quick tasks. **← Back** and **Forward →** step between
-working days. Above the loose ends, threads from the last 14 days that wait on
+working days. The button on the right edge, or **Ctrl+P**, docks the side
+panel inside the dashboard, and closes it again. **Ctrl+.** on the dashboard
+shows the favorites over it, without a window of their own. A status bar along the bottom shows when the extension last
+loaded and which build it runs; its **⟳ Reload extension** button (or
+**Ctrl+Shift+R**) reloads the extension rather than the page, then reopens the
+dashboard, which is how a new build is picked up. Above the loose ends, threads from the last 14 days that wait on
 you: unanswered @mentions (highlighted, first) and work item or pull request
-discussions where someone wrote after you. **✓ Seen** hides one until it moves
-again.
+discussions where someone wrote after you. On today, **Open PR threads you are in** lists every unresolved pull request thread you have written in, whoever wrote last, until it is resolved or deleted; it has no **✓ Seen**. **✓ Seen** hides one until it moves
+again. A **headspace timeline** across the top turns every activity (work item
+changes, reviews of others' PRs, and your own PRs, read either as opened plus
+comments or as your commits on them at their author date) into ±7.5 minutes of attention, merged into
+blocks of at least 30 minutes, and shows a row per day with the total; stacked
+bars show how much went on at once, and a day expands into a lane per source.
+A day runs 06:00 to 06:00, every row covers those same 24 hours, and your core
+hours (08–16 by default) are framed in the same place on each, so days line
+up as you step through them. Drag across a day to draw a **time box** such as
+a meeting: it is kept as a quick task tagged `meeting` with its time in a
+readable line of the description (a task may hold several such lines), can
+repeat (daily, weekly, every two weeks), counts for exactly its length, and
+still counts once archived. Its title prefix (`Meeting: …`) is its type, and
+each prefix listed on Settings → **Insights** can have its own colour on the
+timeline; prefixes already used in your titles are offered there to add.
+Dropping a meeting's calendar file (`.ics`) on the dashboard, or **Import .ics**,
+fills the form in with its subject, time, repeat and Teams join link; nothing is
+written until **Create**, and a box with a join link gets a **Join** button.
+On a new one, **Open in Teams** fills in Teams' own new-meeting form with its name and time; repeats are offered only for meetings. Clicking a saved time box lists every recorded time in its task, with their total, to adjust, remove or add to (**+ Add line**); it offers **Open item** (its task in Azure DevOps), and **Join** when it holds a Teams link. Each one-off time line has an editable note, and **↻ Refresh** fetches the task again after a change made in Azure DevOps. Dropping an invite that matches a meeting already logged, by its Teams link or its name, asks whether it is an update or a new meeting; the Teams link, meeting ID and passcode come along either way. A `Meeting:` with no Teams link offers **Open in Outlook**, Outlook on the web's calendar on that day.
+
+**Day notes** at the top of the left column show each day's `Day: <date>` task read-only: its summary and every comment as an entry, with **Open item** to edit it in Azure DevOps. On today, a box adds an entry as a comment (Ctrl+Enter), creating today's task under the quick-task parent when there is none. `#` and `!` before a number are stripped, as on every quick task.
+
+On today's row of the timeline a red **V** with a line marks the current time, moving each minute.
+
+During a meeting a small **meeting notes** window comes up by itself when its time box starts, with **Join** for a Teams meeting. Move or resize it out of the way; it comes to the front at the next meeting. What you type is kept in the browser and written to the meeting's task as a comment on **Save to task** or when the window closes, the same comment rewritten on later saves. **📝 Notes** in a meeting's form opens it for any occurrence, to add notes later. This uses the `alarms` permission. Links on the dashboard never replace it: they open as new tabs in your browser window.
+The numbers are on Settings → **Insights** too.
 
 Every page's title carries the short git sha the build came from — the popped
 out panel, the bookmark manager and the settings window all show it in their
@@ -257,7 +287,8 @@ npm test
     lived with; Settings →
     **Tools** shows which keys the browser actually bound to it, and browsers
     silently leave the suggested combination unbound when it clashes with one of
-    their own — assign your own at `edge://extensions/shortcuts` if it is blank. Name a
+    their own — assign your own on the browser's shortcuts page (`edge://extensions/shortcuts`
+    in Edge, `chrome://extensions/shortcuts` in Chrome; the panel links the right one) if it is blank. Name a
     bookmarks folder on Settings → **Favorites** and the list is kept in step
     with that folder in both directions, so favorites also appear in
     address-bar autocomplete and travel between machines over the browser's own

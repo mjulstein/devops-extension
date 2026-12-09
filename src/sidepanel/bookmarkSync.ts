@@ -1,3 +1,4 @@
+import { browserPage } from './browserPages';
 import { normalizePageUrl, type StarredPage } from './starredPages';
 import type { FoldedBookmark, WidenedSearchData } from './favoritesListing';
 import {
@@ -367,8 +368,7 @@ export async function reconcileBookmarkFolder({
   if (!chrome.bookmarks?.getTree) {
     return {
       ok: false,
-      error:
-        'The bookmarks permission is not granted. Reload the extension on chrome://extensions and accept it.'
+      error: `The bookmarks permission is not granted. Reload the extension on ${browserPage('extensions')} and accept it.`
     };
   }
 

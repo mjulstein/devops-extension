@@ -138,6 +138,7 @@ import type { DebugLogEntry } from './DebugConsolePane';
 import type { SidepanelTabId } from './Tabs';
 import { tryCreateLastVisitedDevOpsContext } from '../devops/lastVisitedContext';
 import { isAzureDevOpsUrl } from './tabMessaging/isAzureDevOpsUrl';
+import { normalizeTimeBoxPrefixes } from '@/workday/timeBoxPrefixes';
 
 interface StatusMessage {
   kind: 'info' | 'success' | 'error';
@@ -2328,6 +2329,11 @@ function getTrimmedSettingsFromState(settings: Settings): Settings {
     quickTaskArchiveId: settings.quickTaskArchiveId.trim(),
     staleTabDays: settings.staleTabDays.trim(),
     workDayMinChanges: settings.workDayMinChanges.trim(),
+    headspaceWindowMinutes: settings.headspaceWindowMinutes.trim(),
+    headspaceMinBlockMinutes: settings.headspaceMinBlockMinutes.trim(),
+    headspaceCoreFrom: settings.headspaceCoreFrom.trim(),
+    headspaceCoreTo: settings.headspaceCoreTo.trim(),
+    timeBoxPrefixes: normalizeTimeBoxPrefixes(settings.timeBoxPrefixes),
     bookmarkFolderName: settings.bookmarkFolderName.trim(),
     // Not text, so there is nothing to trim — carried through as it is, or
     // saving would wipe every colour the user set.

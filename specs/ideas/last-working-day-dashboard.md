@@ -26,12 +26,16 @@ answers it in one look, and starts an **Insights** role for the extension.
   directly.
 - **Activity** — work item changes made by the subject user: field and state changes,
   comments, created items. Commits, PRs and page visits are out of scope.
-- **Working day** — a local-time calendar day (midnight to midnight, browser time zone)
-  with at least **N** changes by the subject user. N is a setting, default 3.
+- **Working day** — a local-time day with at least **N** changes by the subject user. N is
+  a setting, default 3. A day runs **06:00 to 06:00** (browser time zone), so work after
+  midnight counts with the evening before (introduced with the
+  [headspace timeline](./headspace-timeline.md)).
 
 ## Search
 
-- Start at yesterday and walk back one day at a time, within a **15-day window**.
+- Open on **today** (its activity so far, fetched fresh, never recorded as empty);
+  Back goes to the last working day, Forward from it returns to today.
+- Search from yesterday and walk back one day at a time, within a **15-day window**.
 - If the window holds no working day, the heading says so (*No working day with ≥ N
   changes in the last 15 days*); Back searches the next 15 days.
 - A window searched and found empty is recorded in `chrome.storage.local`, keyed on
@@ -101,7 +105,6 @@ settings go here too.
 - Code activity (commits, PRs) as activity, which widens what the PAT is used for.
 - A changes-per-day chart over recent weeks.
 - Grouping the left column by parent.
-- A day-start hour other than midnight.
 
 ## Open questions
 
