@@ -1,3 +1,4 @@
+import { browserPage } from '../browserPages';
 export type RuntimeResponse<T> =
   | { ok: true; result: T }
   | { ok: false; error: string };
@@ -23,6 +24,6 @@ export function expectRuntimeResponse<T>(
     ok: false,
     error:
       `The background script did not answer "${messageType}". ` +
-      'Reload the extension on chrome://extensions — it is probably running an older build than the side panel.'
+      `Reload the extension on ${browserPage('extensions')} — it is probably running an older build than the side panel.`
   };
 }

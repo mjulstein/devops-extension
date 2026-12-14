@@ -3,7 +3,8 @@ export type { ChildTaskItem } from './ChildTaskItem';
 export type { CreatedChildTask } from './CreatedChildTask';
 export type {
   Settings,
-  ThemeOverrides
+  ThemeOverrides,
+  TimeBoxPrefix
 } from './Settings';
 export type { WorkItem, WorkItemParentSummary } from './WorkItem';
 export type { WorkItemResult } from './WorkItemResult';

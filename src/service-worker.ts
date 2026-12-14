@@ -12,6 +12,7 @@ import {
   type ShortcutRun
 } from './sidepanel/shortcutDiagnostics';
 import { isAzureDevOpsUrl } from './sidepanel/tabMessaging/isAzureDevOpsUrl';
+import { browserPage } from './sidepanel/browserPages';
 import {
   loadQuickTaskLinks,
   loadStarredPages
@@ -47,7 +48,27 @@ import {
 import { getWorkItemDetails } from './devops/workItemDetails';
 import { fetchInProgressByMe } from './devops/inProgressByMeApi';
 import { fetchReplies } from './devops/repliesApi';
+import {
+  fetchMeetingTasks,
+  saveMeetingComment,
+  removeMeetingTask,
+  updateMeetingTask
+} from './devops/meetingTasks';
+import {
+  fetchQuickTaskDetails,
+  saveQuickTaskDescription,
+  setQuickTaskState
+} from './devops/quickTaskDetails';
+import { fetchPullRequestDay } from './devops/pullRequestDay';
 import { fetchWindowActivity } from './devops/workDayApi';
+import {
+  REFRESH_WORK_DAY_TODAY,
+  SHOW_FAVORITES_HERE
+} from './workday/dashboardKeys';
+import {
+  LOADED_AT_KEY,
+  REOPEN_AFTER_RELOAD_KEY
+} from './workday/extensionReload';
 import {
   carryPathAcrossEnvironments,
   isSamePage,
@@ -55,6 +76,26 @@ import {
 } from './sidepanel/apps/envSwitch';
 import { shouldCloseOnFocusChange } from './favoritesPalette/idleClose';
 import { loadSettings } from './sidepanel/chromeStorage';
+import {
+  isUnsaved,
+  meetingsOfTasks,
+  meetingsStarting,
+  noteHtml,
+  NOTES_LAST_CHECK_KEY,
+  NOTES_SCHEDULE_KEY,
+  NOTES_TARGET_KEY,
+  OPEN_MEETING_NOTES,
+  SAVE_MEETING_NOTES,
+  type NotesTarget
+} from './workday/meetingNotes';
+import {
+  readAllNotes,
+  readNote,
+  storageKeyOf
+} from './meetingNotes/noteStorage';
+import { MEETING_TAG, type Meeting } from './workday/meetings';
+import { DAY_TAG, DAY_TITLE_PREFIX, fetchDayTasks } from './devops/dayTasks';
+import { dayEntryHtml } from './workday/dayEntries';
 import { searchAllBookmarks } from './sidepanel/bookmarkSync';
 import {
   blobToDataUrl,
@@ -84,7 +125,7 @@ import { requestBookmarkEdit } from './bookmarks/editRequest';
 // minting regardless of which realm issued the call.
 startBearerObserver();
 
-// Ctrl+Period (user-configurable in chrome://extensions/shortcuts): open the
+// Ctrl+Period (user-configurable on the browser's extensions/shortcuts page): open the
 // side panel and put the cursor in the starred-pages search. Opening the panel
 // from a command handler is allowed because the command counts as a user
 // gesture.
@@ -109,7 +150,7 @@ void chrome.commands?.getAll().then((commands) => {
     } else {
       console.warn(
         `[commands] "${command.name}" has NO shortcut — it probably clashes with a ` +
-          'browser shortcut. Assign one at chrome://extensions/shortcuts.'
+          `browser shortcut. Assign one at ${browserPage('extensions/shortcuts')}.`
       );
     }
   }
@@ -143,8 +184,41 @@ chrome.commands?.onCommand.addListener((command) => {
     return;
   }
 
-  void openFavoritesSearch();
+  void (async () => {
+    if (!(await showFavoritesOnDashboard())) {
+      await openFavoritesSearch();
+    }
+  })();
 });
+
+/**
+ * With the dashboard in front, the favorites are drawn over it rather than in a
+ * window of their own; false when it is not in front or did not answer.
+ */
+async function showFavoritesOnDashboard(): Promise<boolean> {
+  try {
+    const focused = await chrome.windows.getLastFocused({ populate: true });
+    const active = focused.tabs?.find((tab) => tab.active);
+    const dashboard = chrome.runtime.getURL(SINGLETON_WINDOWS.workDay.page);
+    if (!focused.focused || !(active?.url ?? '').startsWith(dashboard)) {
+      return false;
+    }
+    const response: { ok?: boolean } | undefined =
+      await chrome.runtime.sendMessage({ type: SHOW_FAVORITES_HERE });
+    if (response?.ok !== true) {
+      return false;
+    }
+    await recordShortcutRun({
+      opened: true,
+      delivered: true,
+      error: null,
+      surface: 'overlay'
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Opens the favorites search wherever it belongs: over an Azure DevOps page when
@@ -619,6 +693,12 @@ const SINGLETON_WINDOWS = {
     // A dashboard: two columns, so room for both side by side.
     defaults: { width: 1200, height: 860 }
   },
+  meetingNotes: {
+    page: 'meetingnotes.html',
+    boundsKey: 'meetingNotesWindowBounds',
+    // Small, to sit beside the meeting.
+    defaults: { width: 420, height: 480 }
+  },
   panel: {
     page: 'sidepanel.html',
     boundsKey: 'panelWindowBounds',
@@ -666,9 +746,11 @@ async function findSingletonWindowTabs(
  * Opens one of these pages in its own window, or raises the one already open.
  *
  * Any extra copy that has appeared regardless is closed, so the rule holds even
- * if a window was restored by the browser on startup.
+ * if a window was restored by the browser on startup. True when one was raised.
  */
-async function openSingletonWindow(name: SingletonWindowName): Promise<void> {
+async function openSingletonWindow(
+  name: SingletonWindowName
+): Promise<boolean> {
   if (name === 'palette') {
     await setPalettePinned(false);
     await markPaletteOpened();
@@ -694,7 +776,7 @@ async function openSingletonWindow(name: SingletonWindowName): Promise<void> {
         state: 'normal'
       });
     }
-    return;
+    return true;
   }
 
   const stored = await chrome.storage.local.get(boundsKey);
@@ -710,6 +792,7 @@ async function openSingletonWindow(name: SingletonWindowName): Promise<void> {
       ? bounds
       : { ...defaults, ...(await centredOnCurrentWindow(defaults)) })
   });
+  return false;
 }
 
 /**
@@ -853,11 +936,19 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
  * a user gesture is still active and any await in between spends it.
  */
 async function browsingWindowId(): Promise<number | null> {
+  try {
+    // The last one used, while a popup such as the dashboard is in front.
+    const last = await chrome.windows.getLastFocused({
+      windowTypes: ['normal']
+    });
+    if (last.id != null) {
+      return last.id;
+    }
+  } catch {
+    // No normal window has had focus yet; any will do.
+  }
   const windows = await chrome.windows.getAll();
-  const target =
-    windows.find((window) => window.type === 'normal' && window.focused) ??
-    windows.find((window) => window.type === 'normal');
-  return target?.id ?? null;
+  return windows.find((window) => window.type === 'normal')?.id ?? null;
 }
 
 async function openSidePanelForCurrentWindow(): Promise<void> {
@@ -894,23 +985,27 @@ chrome.windows.onBoundsChanged.addListener((window) => {
 });
 
 /**
- * Navigates to a favorite: in place by default, in a new tab when asked.
+ * Navigates to a favorite in the browsing window: in place by default, in a new
+ * tab when asked. Never in the window in front when that is a popup (the
+ * palette's or the dashboard's), which would replace the popup's own page.
  *
  * Falls back to a new tab when there is no active tab to navigate, which is the
  * only thing left to do rather than silently dropping the request.
  */
 async function openStarredPage(url: string, newTab: boolean): Promise<void> {
-  if (!newTab) {
-    const [active] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true
-    });
-    if (active?.id != null) {
-      await chrome.tabs.update(active.id, { url });
-      return;
-    }
+  const windowId = await browsingWindowId();
+  const inWindow = windowId === null ? {} : { windowId };
+  const [active] = newTab
+    ? []
+    : await chrome.tabs.query({ active: true, ...inWindow });
+  if (active?.id != null) {
+    await chrome.tabs.update(active.id, { url });
+  } else {
+    await chrome.tabs.create({ url, ...inWindow });
   }
-  await chrome.tabs.create({ url });
+  if (windowId !== null) {
+    await chrome.windows.update(windowId, { focused: true });
+  }
 }
 
 function describeError(error: unknown): string {
@@ -986,8 +1081,21 @@ type RuntimeMessage =
       payload?: undefined;
     }
   | {
+      type: 'RELOAD_AND_REOPEN';
+      payload: { name: string };
+    }
+  | {
       type: 'FETCH_WORK_DAY_ACTIVITY';
       payload: { settings: Settings; from: string; to: string };
+    }
+  | {
+      type: 'FETCH_WORK_DAY_PULL_REQUESTS';
+      payload: {
+        settings: Settings;
+        from: number;
+        to: number;
+        commits: boolean;
+      };
     }
   | {
       type: 'FETCH_WORK_DAY_REPLIES';
@@ -1053,7 +1161,49 @@ type RuntimeMessage =
         pageUrl: string;
         title?: string;
         noteUrl?: string;
+        /** A whole description, for meetings. */
+        description?: string;
+        tags?: string;
       };
+    }
+  | {
+      type: 'FETCH_MEETINGS';
+      payload: { settings: Settings; tag: string };
+    }
+  | {
+      type: 'UPDATE_MEETING';
+      payload: {
+        settings: Settings;
+        id: number;
+        title: string;
+        description: string;
+      };
+    }
+  | {
+      type: 'FETCH_DAY_TASKS';
+      payload: { settings: Settings; dates: string[] };
+    }
+  | {
+      type: 'ADD_DAY_ENTRY';
+      payload: { settings: Settings; date: string; text: string };
+    }
+  | { type: typeof SAVE_MEETING_NOTES }
+  | { type: typeof OPEN_MEETING_NOTES; payload: NotesTarget }
+  | {
+      type: 'REMOVE_MEETING';
+      payload: { settings: Settings; id: number };
+    }
+  | {
+      type: 'FETCH_QUICK_TASK_DETAILS';
+      payload: { settings: Settings; id: number };
+    }
+  | {
+      type: 'SAVE_QUICK_TASK_DESCRIPTION';
+      payload: { settings: Settings; id: number; description: string };
+    }
+  | {
+      type: 'SET_QUICK_TASK_STATE';
+      payload: { settings: Settings; id: number; state: string };
     }
   | {
       type: 'FETCH_QUICK_TASKS';
@@ -1132,6 +1282,257 @@ async function resolveLastVisitedOrg(): Promise<string | null> {
   );
   return context?.organization ?? null;
 }
+
+function isSingletonWindowName(name: unknown): name is SingletonWindowName {
+  return typeof name === 'string' && name in SINGLETON_WINDOWS;
+}
+
+/**
+ * Closes the page's window, waits for it to be gone, then reloads; the next
+ * worker start reopens it. Done here rather than in the page, whose code stops
+ * the moment its window closes.
+ */
+async function reloadAndReopen(name: SingletonWindowName): Promise<void> {
+  await chrome.storage.local.set({ [REOPEN_AFTER_RELOAD_KEY]: name });
+  const windowIds = new Set(
+    (await findSingletonWindowTabs(name))
+      .map((tab) => tab.windowId)
+      .filter((id): id is number => id != null)
+  );
+  console.info(`[reload] closing ${windowIds.size} ${name} window(s)`);
+  await Promise.all(
+    [...windowIds].map((id) => chrome.windows.remove(id).catch(() => undefined))
+  );
+  for (let waited = 0; waited < 3000; waited += 100) {
+    if ((await findSingletonWindowTabs(name)).length === 0) {
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  console.info('[reload] reloading the extension');
+  chrome.runtime.reload();
+}
+
+/** Reopens the page that asked for the extension reload, once. */
+const DAY_TASK_CACHE_KEY = 'dayTaskToday';
+
+function quickTaskParents(settings: Settings): number[] {
+  return [
+    Number(settings.quickTaskParentId.trim()),
+    Number(settings.quickTaskArchiveId.trim())
+  ];
+}
+
+/**
+ * Adds an entry to the day's task as a comment. The task's id is kept once per
+ * day; on a new day it is looked up by title and created when there is none.
+ */
+async function addDayEntry(
+  settings: Settings,
+  date: string,
+  text: string
+): Promise<void> {
+  const context = await resolveWorkItemsContext(settings);
+  const cached = (await chrome.storage.local.get(DAY_TASK_CACHE_KEY))[
+    DAY_TASK_CACHE_KEY
+  ] as { date: string; id: number } | undefined;
+  let id = cached?.date === date ? cached.id : null;
+  if (id === null) {
+    const [found] = await fetchDayTasks(
+      context.organization,
+      context.project,
+      quickTaskParents(settings),
+      [date]
+    );
+    id =
+      found?.id ??
+      (
+        await createQuickTask({
+          organization: context.organization,
+          project: context.project,
+          parentId: Number(settings.quickTaskParentId.trim()),
+          title: `${DAY_TITLE_PREFIX}${date}`,
+          description: `<div>Daily notes for ${date}</div>`,
+          tags: DAY_TAG,
+          pageTitle: '',
+          pageUrl: '',
+          assignedTo: settings.assignedTo
+        })
+      ).id;
+    await chrome.storage.local.set({ [DAY_TASK_CACHE_KEY]: { date, id } });
+  }
+  await saveMeetingComment(
+    context.organization,
+    context.project,
+    id,
+    dayEntryHtml(text, Date.now()),
+    null
+  );
+}
+
+const NOTES_ALARM = 'meetingNotes';
+const SCHEDULE_MAX_AGE_MS = 15 * 60_000;
+const NOTES_KEEP_MS = 30 * 24 * 3_600_000;
+
+/** Opens the notes window on an occurrence, or brings it to the front on it. */
+async function openMeetingNotes(target: NotesTarget): Promise<void> {
+  const note = await readNote(target);
+  await chrome.storage.local.set({
+    [NOTES_TARGET_KEY]: target,
+    [storageKeyOf(target)]: { ...note, ...target }
+  });
+  await openSingletonWindow('meetingNotes');
+}
+
+let notesFlush: Promise<void> = Promise.resolve();
+
+/**
+ * Writes every note whose text differs from what the task holds, one comment
+ * per occurrence, rewritten in place. A failure stays on the note and is tried
+ * again on the next run; saved notes older than a month are dropped.
+ */
+function flushMeetingNotes(): Promise<void> {
+  notesFlush = notesFlush.then(async () => {
+    const notes = await readAllNotes();
+    const stale = notes
+      .filter((n) => !isUnsaved(n) && n.end < Date.now() - NOTES_KEEP_MS)
+      .map(storageKeyOf);
+    if (stale.length > 0) {
+      await chrome.storage.local.remove(stale);
+    }
+    const pending = notes.filter(isUnsaved);
+    if (pending.length === 0) {
+      return;
+    }
+    const settings = await loadSettings();
+    const context = await resolveWorkItemsContext(settings);
+    for (const note of pending) {
+      let saved: {
+        commentId: number | null;
+        savedText: string | null;
+        error?: string;
+      };
+      try {
+        const commentId = await saveMeetingComment(
+          context.organization,
+          context.project,
+          note.taskId,
+          noteHtml(note),
+          note.commentId
+        );
+        saved = { commentId, savedText: note.text };
+      } catch (error) {
+        saved = {
+          commentId: note.commentId,
+          savedText: note.savedText,
+          error: (error as Error).message
+        };
+      }
+      // Read again: the window may have been typed in while this was saving.
+      const current = await readNote(note);
+      await chrome.storage.local.set({
+        [storageKeyOf(note)]: { ...current, ...saved }
+      });
+    }
+  });
+  return notesFlush;
+}
+
+/** The time-box tasks, fetched at most every quarter hour. */
+async function scheduledMeetings(): Promise<Meeting[]> {
+  const stored = (await chrome.storage.local.get(NOTES_SCHEDULE_KEY))[
+    NOTES_SCHEDULE_KEY
+  ] as { at: number; meetings: Meeting[] } | undefined;
+  if (stored && Date.now() - stored.at < SCHEDULE_MAX_AGE_MS) {
+    return stored.meetings;
+  }
+  const settings = await loadSettings();
+  const parents = [
+    Number(settings.quickTaskParentId.trim()),
+    Number(settings.quickTaskArchiveId.trim())
+  ];
+  if (!parents.some((id) => Number.isInteger(id) && id > 0)) {
+    return [];
+  }
+  const context = await resolveWorkItemsContext(settings);
+  const meetings = meetingsOfTasks(
+    await fetchMeetingTasks(
+      context.organization,
+      context.project,
+      parents,
+      MEETING_TAG
+    )
+  );
+  await chrome.storage.local.set({
+    [NOTES_SCHEDULE_KEY]: { at: Date.now(), meetings }
+  });
+  return meetings;
+}
+
+/** Brings the notes window up on a meeting that has just started. */
+async function checkMeetingNotes(): Promise<void> {
+  const now = Date.now();
+  const last = (await chrome.storage.local.get(NOTES_LAST_CHECK_KEY))[
+    NOTES_LAST_CHECK_KEY
+  ] as number | undefined;
+  await chrome.storage.local.set({ [NOTES_LAST_CHECK_KEY]: now });
+  await flushMeetingNotes().catch(() => undefined);
+  const from = Math.max(last ?? now - 60_000, now - 30 * 60_000);
+  const due = meetingsStarting(await scheduledMeetings(), from, now).filter(
+    (target) => target.end > now
+  );
+  const latest = due.at(-1);
+  if (latest) {
+    await openMeetingNotes(latest);
+  }
+}
+
+void chrome.alarms.get(NOTES_ALARM).then((alarm) => {
+  if (!alarm) {
+    void chrome.alarms.create(NOTES_ALARM, { periodInMinutes: 1 });
+  }
+});
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === NOTES_ALARM) {
+    void checkMeetingNotes().catch((error: unknown) => {
+      console.warn('Meeting notes check failed', error);
+    });
+  }
+});
+// The notes window cannot finish a request while it closes, so the worker
+// writes what it left behind.
+chrome.windows.onRemoved.addListener(() => {
+  void flushMeetingNotes().catch(() => undefined);
+});
+
+async function reopenAfterReload(): Promise<void> {
+  const stored = await chrome.storage.local.get(REOPEN_AFTER_RELOAD_KEY);
+  const name: unknown = stored[REOPEN_AFTER_RELOAD_KEY];
+  if (name === undefined) {
+    return;
+  }
+  await chrome.storage.local.remove(REOPEN_AFTER_RELOAD_KEY);
+  console.info('[reload] reopen note found', name);
+  if (isSingletonWindowName(name)) {
+    await openSingletonWindow(name);
+    console.info(`[reload] reopened ${name}`);
+  }
+}
+
+/** Notes when the extension loaded; session storage is empty only then. */
+async function markLoaded(): Promise<void> {
+  const stored = await chrome.storage.session.get(LOADED_AT_KEY);
+  if (typeof stored[LOADED_AT_KEY] !== 'number') {
+    await chrome.storage.session.set({ [LOADED_AT_KEY]: Date.now() });
+  }
+}
+
+// Every worker start, not onInstalled: whether that fires for a reload is up
+// to the browser, and the reopen note is one-shot anyway.
+void markLoaded().catch(() => undefined);
+void reopenAfterReload().catch((error: unknown) => {
+  console.warn('[reload] could not reopen', error);
+});
 
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
@@ -1334,9 +1735,31 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === 'RELOAD_AND_REOPEN') {
+      const { name } = message.payload;
+      if (!isSingletonWindowName(name)) {
+        sendResponse({ ok: false, error: `No window named ${name}.` });
+        return false;
+      }
+      // Answered first: the page asking is about to be closed.
+      sendResponse({ ok: true, result: null });
+      void reloadAndReopen(name).catch((error: unknown) => {
+        console.warn('[reload] could not reload', error);
+      });
+      return false;
+    }
+
     if (message.type === 'OPEN_WORK_DAY_DASHBOARD') {
       openSingletonWindow('workDay')
-        .then(() => sendResponse({ ok: true, result: null }))
+        .then((raised) => {
+          // Asking for the dashboard again means today is wanted fresh.
+          if (raised) {
+            chrome.runtime
+              .sendMessage({ type: REFRESH_WORK_DAY_TODAY })
+              .catch(() => undefined);
+          }
+          sendResponse({ ok: true, result: null });
+        })
         .catch((error: Error) =>
           sendResponse({ ok: false, error: error.message })
         );
@@ -1352,6 +1775,25 @@ chrome.runtime.onMessage.addListener(
             context.project,
             settings.assignedTo,
             { from, to }
+          )
+        )
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'FETCH_WORK_DAY_PULL_REQUESTS') {
+      const { settings, from, to, commits } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          fetchPullRequestDay(
+            context.organization,
+            context.project,
+            settings.assignedTo,
+            { from, to },
+            commits
           )
         )
         .then((result) => sendResponse({ ok: true, result }))
@@ -1579,8 +2021,170 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
 
+    if (message.type === 'FETCH_MEETINGS') {
+      const { settings, tag } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          fetchMeetingTasks(
+            context.organization,
+            context.project,
+            [
+              Number(settings.quickTaskParentId.trim()),
+              Number(settings.quickTaskArchiveId.trim())
+            ],
+            tag
+          )
+        )
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'FETCH_DAY_TASKS') {
+      const { settings, dates } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          fetchDayTasks(
+            context.organization,
+            context.project,
+            quickTaskParents(settings),
+            dates
+          )
+        )
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'ADD_DAY_ENTRY') {
+      const { settings, date, text } = message.payload;
+      addDayEntry(settings, date, text)
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === SAVE_MEETING_NOTES) {
+      flushMeetingNotes()
+        .then(readAllNotes)
+        .then((notes) => {
+          const failed = notes.find((n) => n.error && isUnsaved(n));
+          sendResponse(
+            failed
+              ? { ok: false, error: failed.error }
+              : { ok: true, result: null }
+          );
+        })
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === OPEN_MEETING_NOTES) {
+      openMeetingNotes(message.payload)
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'UPDATE_MEETING') {
+      void chrome.storage.local.remove(NOTES_SCHEDULE_KEY);
+      const { settings, id, title, description } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          updateMeetingTask(
+            context.organization,
+            context.project,
+            id,
+            title,
+            description
+          )
+        )
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'REMOVE_MEETING') {
+      void chrome.storage.local.remove(NOTES_SCHEDULE_KEY);
+      const { settings, id } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          removeMeetingTask(context.organization, context.project, id)
+        )
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'FETCH_QUICK_TASK_DETAILS') {
+      const { settings, id } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          fetchQuickTaskDetails(context.organization, context.project, id)
+        )
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'SAVE_QUICK_TASK_DESCRIPTION') {
+      const { settings, id, description } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          saveQuickTaskDescription(
+            context.organization,
+            context.project,
+            id,
+            description
+          )
+        )
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
+    if (message.type === 'SET_QUICK_TASK_STATE') {
+      const { settings, id, state } = message.payload;
+      resolveWorkItemsContext(settings)
+        .then((context) =>
+          setQuickTaskState(context.organization, context.project, id, state)
+        )
+        .then(() => sendResponse({ ok: true, result: null }))
+        .catch((error: Error) =>
+          sendResponse({ ok: false, error: error.message })
+        );
+      return true;
+    }
+
     if (message.type === 'CREATE_QUICK_TASK') {
-      const { settings, pageTitle, pageUrl, title, noteUrl } = message.payload;
+      void chrome.storage.local.remove(NOTES_SCHEDULE_KEY);
+      const {
+        settings,
+        pageTitle,
+        pageUrl,
+        title,
+        noteUrl,
+        description,
+        tags
+      } = message.payload;
       const parentId = Number(settings.quickTaskParentId.trim());
 
       resolveWorkItemsContext(settings)
@@ -1591,6 +2195,8 @@ chrome.runtime.onMessage.addListener(
             parentId,
             title,
             noteUrl,
+            description,
+            tags,
             pageTitle,
             pageUrl,
             assignedTo: settings.assignedTo

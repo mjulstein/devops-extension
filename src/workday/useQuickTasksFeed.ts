@@ -78,6 +78,8 @@ export function useQuickTasksFeed(settings: Settings | null) {
     error,
     isBusy,
     noteUrl,
+    /** Refetches the list, for changes made elsewhere on the page. */
+    reload,
     setTitle: (value: string) => {
       setTitle(value);
       // An emptied box is an abandoned draft, link and all.

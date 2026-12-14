@@ -2,6 +2,7 @@ import {
   addDays,
   buildActivityWiql,
   dayKey,
+  dayStart,
   emptyRangesKey,
   extractChanges,
   findLooseEnds,
@@ -38,7 +39,20 @@ function update(
 describe('day keys', () => {
   it('uses local time and crosses month ends', () => {
     expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+    expect(addDays('2026-01-05', 1)).toBe('2026-01-06');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('day start', () => {
+  it('counts the hours before 06:00 with the day before', () => {
+    expect(dayKey(new Date(2026, 0, 6, 1, 30))).toBe('2026-01-05');
+    expect(dayKey(new Date(2026, 0, 6, 6, 0))).toBe('2026-01-06');
+    expect(dayKey(new Date(2026, 0, 1, 3, 0))).toBe('2025-12-31');
+  });
+
+  it('starts a day at 06:00 local', () => {
+    expect(dayStart('2026-01-05')).toEqual(new Date(2026, 0, 5, 6));
   });
 });
 
@@ -82,8 +96,10 @@ describe('settings helpers', () => {
   });
 
   it('keys the record on user and N', () => {
-    expect(emptyRangesKey('', 3)).toBe('@me|3');
-    expect(emptyRangesKey('Other@Example.com', 2)).toBe('other@example.com|2');
+    expect(emptyRangesKey('', 3)).toBe('@me|3|d6');
+    expect(emptyRangesKey('Other@Example.com', 2)).toBe(
+      'other@example.com|2|d6'
+    );
   });
 
   it('queries by the subject user', () => {

@@ -149,3 +149,17 @@
   color: var(--color-accent);
   border-color: transparent;
 }
+
+.rowSelectable {
+  cursor: pointer;
+}
+
+.rowSelectable:hover {
+  background: var(--color-surface-hover);
+}
+
+.rowSelected,
+.rowSelected:hover {
+  background: var(--color-accent-surface);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}

@@ -22,6 +22,10 @@ point, so the button and the shortcut always land on the same surface.
 
 ## Files in this directory
 
+- `extensionPagePalette.ts` — the palette on one of the extension's own pages,
+  with its data and actions routed through the service worker: the palette
+  window (`src/palette.tsx`), and the dashboard, which draws it over itself on
+  Ctrl+. instead of opening that window.
 - `paletteModel.ts` + `paletteModel.test.ts` — what a keypress means and which
   rows a query produces, kept apart from the DOM so it can be tested without a
   browser. Clamps the highlight into the current result set, so one left over

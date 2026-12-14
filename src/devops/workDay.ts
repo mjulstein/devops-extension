@@ -30,18 +30,27 @@ export interface ActivityChange {
   state?: string;
 }
 
-/** A local-time day as `YYYY-MM-DD`. */
+/**
+ * The local hour a day starts at. A day runs from 06:00 to 06:00 the next
+ * morning, so work late at night counts with the evening it belongs to, on the
+ * dashboard's list, its timeline and in finding a working day alike.
+ */
+export const DAY_START_HOUR = 6;
+
+/** The day a moment belongs to, as the `YYYY-MM-DD` of the date it started on. */
 export function dayKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
+  const shifted = new Date(date.getTime());
+  shifted.setHours(shifted.getHours() - DAY_START_HOUR);
+  const y = shifted.getFullYear();
+  const m = String(shifted.getMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
-/** The local midnight a day key stands for. */
+/** The local moment a day key's day starts (06:00 on that date). */
 export function dayStart(key: string): Date {
   const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d);
+  return new Date(y, m - 1, d, DAY_START_HOUR);
 }
 
 export function addDays(key: string, days: number): string {
@@ -102,7 +111,9 @@ export function recordEmpty(ranges: DayRange[], added: DayRange): DayRange[] {
 
 /** Key the empty-window record by everything that decides what counts. */
 export function emptyRangesKey(assignedTo: string, minChanges: number): string {
-  return `${assignedTo.trim().toLowerCase() || '@me'}|${minChanges}`;
+  // The day-start hour is part of the key: a record made on midnight days
+  // says nothing about days that start at 06:00.
+  return `${assignedTo.trim().toLowerCase() || '@me'}|${minChanges}|d${DAY_START_HOUR}`;
 }
 
 /** Reads the N setting, falling back to the default for anything unusable. */

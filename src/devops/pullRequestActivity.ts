@@ -37,7 +37,7 @@ export interface RawPullRequest {
   closedDate?: string;
   reviewers?: unknown;
   repository?: { id?: string; name?: string };
-  createdBy?: { id?: string };
+  createdBy?: { id?: string; displayName?: string; uniqueName?: string };
 }
 
 function toStatus(value: unknown): PullRequestStatus {
@@ -182,10 +182,13 @@ export async function fetchCandidatePullRequests(
   since: string
 ): Promise<{ authoredIds: Set<number>; candidates: RawPullRequest[] }> {
   const [authored, active, updated] = await Promise.all([
-    getJson(
-      `${base}/pullrequests?searchCriteria.creatorId=${encodeURIComponent(identityId)}` +
-        `&searchCriteria.status=all&$top=${PAGE_SIZE}&api-version=${GIT_API_VERSION}`
-    ),
+    // A user known by name only has no guid to search by.
+    identityId === ''
+      ? Promise.resolve(null)
+      : getJson(
+          `${base}/pullrequests?searchCriteria.creatorId=${encodeURIComponent(identityId)}` +
+            `&searchCriteria.status=all&$top=${PAGE_SIZE}&api-version=${GIT_API_VERSION}`
+        ),
     getJson(
       `${base}/pullrequests?searchCriteria.status=active&$top=${PAGE_SIZE}` +
         `&api-version=${GIT_API_VERSION}`

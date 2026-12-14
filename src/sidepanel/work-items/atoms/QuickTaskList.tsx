@@ -37,6 +37,9 @@ interface QuickTaskListProps {
   /** null when no archive work item is configured, which hides the action. */
   archiveId: number | null;
   onArchive: (id: number) => Promise<void>;
+  /** With `onSelect`, a row click selects the task; links and buttons still act. */
+  selectedId?: number | null;
+  onSelect?: (id: number) => void;
 }
 
 export function QuickTaskList({
@@ -52,7 +55,9 @@ export function QuickTaskList({
   canCreateFromPage,
   onTogglePin,
   archiveId,
-  onArchive
+  onArchive,
+  selectedId = null,
+  onSelect
 }: QuickTaskListProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pinned = new Set(pinnedIds);
@@ -133,7 +138,24 @@ export function QuickTaskList({
               <div
                 key={item.id}
                 role="listitem"
-                className={clsx(classes.row, isFinished && classes.rowFinished)}
+                aria-current={item.id === selectedId ? 'true' : undefined}
+                className={clsx(
+                  classes.row,
+                  isFinished && classes.rowFinished,
+                  onSelect && classes.rowSelectable,
+                  item.id === selectedId && classes.rowSelected
+                )}
+                onClick={
+                  onSelect
+                    ? (event) => {
+                        if (
+                          !(event.target as HTMLElement).closest('a, button')
+                        ) {
+                          onSelect(item.id);
+                        }
+                      }
+                    : undefined
+                }
               >
                 <Link
                   className={classes.id}
