@@ -1,0 +1,12 @@
+.wrap {
+  box-sizing: border-box;
+  min-block-size: 100vh;
+  padding: 4px 8px 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+:global(body) {
+  margin: 0;
+  font-family: Arial, sans-serif;
+}

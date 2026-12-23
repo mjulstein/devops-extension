@@ -8,6 +8,7 @@ import {
   type TabOrder
 } from '@/sidepanel/tabGroups';
 import { resolveStaleTabDays, selectStaleTabs } from '@/sidepanel/staleTabs';
+import { openInBrowsingWindow } from '@/workday/browsingWindowLinks';
 import { TabGroupList } from './TabGroupList';
 import { bookmarkMoveFor, gapForMove } from './moveGroup';
 import type { GroupMove } from './GroupMoveMenu';
@@ -140,7 +141,7 @@ export function TabsPane({
         onToggleCollapsed={toggleCollapsed}
         onCleanGroup={cleanGroup}
         onOpenGroup={(url) => {
-          void chrome.tabs.create({ url });
+          openInBrowsingWindow(url);
         }}
         onPromoteGroup={onPromoteGroup}
         onMoveGroup={moveGroup}
@@ -158,7 +159,7 @@ export function TabsPane({
           void chrome.tabs.duplicate(id);
         }}
         onOpenBookmark={(url) => {
-          void chrome.tabs.create({ url });
+          openInBrowsingWindow(url);
         }}
         onEditBookmark={(bookmarkId) => {
           void chrome.runtime.sendMessage({

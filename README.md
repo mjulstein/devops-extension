@@ -115,6 +115,13 @@ hold a window at the top and a right-click on a row's icon to move it. It is
 meant to be parked down the side of a screen; there is only ever one of it, and
 it closes when you close it.
 
+The **Tabs** tab also has a **window of its own**, held at the left edge of the
+screen from top to bottom at a fixed width. **Ctrl+.** brings it to the front,
+opening it if needed, and then puts the cursor in the favorites search, so one
+key shows both. Moved or resized, it goes back; dragged to another screen, it
+takes that screen's left edge. The browser's title bar is the one piece of
+native UI an extension cannot remove.
+
 Typing **!** alone in the favorites search opens the **last working day**
 dashboard in a window of its own. It opens on today, so far; **← Back** goes to
 your last working day: the last day with at least N of your own

@@ -37,6 +37,41 @@ export async function loadTabGroupOrder(): Promise<string[]> {
   }
 }
 
+/**
+ * The stored order, and the way to change it.
+ *
+ * Followed rather than read once: the panel and the tabs window can both be
+ * open, and the one that missed a move would undo it with its own next one.
+ */
+export function useTabGroupOrder(): [string[], (keys: string[]) => void] {
+  const [order, setOrder] = useState<string[]>([]);
+
+  useEffect(() => {
+    const load = () => {
+      void loadTabGroupOrder().then(setOrder);
+    };
+    const onChanged = (changes: Record<string, unknown>, area: string) => {
+      if (area === 'local' && TAB_GROUP_ORDER_KEY in changes) {
+        load();
+      }
+    };
+    load();
+    chrome.storage?.onChanged?.addListener(onChanged);
+    return () => {
+      chrome.storage?.onChanged?.removeListener(onChanged);
+    };
+  }, []);
+
+  const saveOrder = useCallback((keys: string[]) => {
+    setOrder(keys);
+    void chrome.storage.local
+      .set({ [TAB_GROUP_ORDER_KEY]: keys })
+      .catch(() => undefined);
+  }, []);
+
+  return [order, saveOrder];
+}
+
 export function useTabGroups(
   favoritesFolderName: string,
   orderedKeys: string[]
@@ -50,7 +85,11 @@ export function useTabGroups(
   const refresh = useCallback(() => {
     void chrome.tabs
       ?.query({})
-      .then(setTabs)
+      .then((open) => {
+        // The tabs window lists what is open; it is not one of the things.
+        const own = chrome.runtime.getURL('tabswindow.html');
+        setTabs(open.filter((tab) => !(tab.url ?? '').startsWith(own)));
+      })
       .catch(() => undefined);
 
     // The group definitions are the bookmark folders themselves, so they are

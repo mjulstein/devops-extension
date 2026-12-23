@@ -19,7 +19,8 @@ function copyManifestPlugin() {
         'settings.html',
         'windows.html',
         'workday.html',
-        'meetingnotes.html'
+        'meetingnotes.html',
+        'tabswindow.html'
       ]) {
         const nested = resolve(`dist/src/${page}`);
         if (existsSync(nested)) {
@@ -157,6 +158,7 @@ export default defineConfig({
         windows: resolve('src/windows.html'),
         workday: resolve('src/workday.html'),
         meetingnotes: resolve('src/meetingnotes.html'),
+        tabswindow: resolve('src/tabswindow.html'),
         'service-worker': resolve('src/service-worker.ts')
       },
       output: {

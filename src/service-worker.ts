@@ -74,6 +74,7 @@ import {
   isSamePage,
   usageFromTabs
 } from './sidepanel/apps/envSwitch';
+import { TABS_WINDOW_WIDTH } from './tabsWindow/leftEdge';
 import { shouldCloseOnFocusChange } from './favoritesPalette/idleClose';
 import { loadSettings } from './sidepanel/chromeStorage';
 import {
@@ -203,6 +204,10 @@ async function showFavoritesOnDashboard(): Promise<boolean> {
     if (!focused.focused || !(active?.url ?? '').startsWith(dashboard)) {
       return false;
     }
+    await raiseTabsWindow();
+    if (focused.id != null) {
+      await chrome.windows.update(focused.id, { focused: true });
+    }
     const response: { ok?: boolean } | undefined =
       await chrome.runtime.sendMessage({ type: SHOW_FAVORITES_HERE });
     if (response?.ok !== true) {
@@ -271,7 +276,9 @@ async function runQuickCommand(
     if (windowId === null) {
       return { error: 'No window to join them into.' };
     }
-    const tabs = await chrome.tabs.query({});
+    // Ordinary windows only: a popup is a tool such as the tabs window or the
+    // dashboard, and joining it would turn it into a tab.
+    const tabs = await chrome.tabs.query({ windowType: 'normal' });
     const strays = tabs
       .filter((tab) => tab.windowId !== windowId && tab.id != null)
       .map((tab) => tab.id!);
@@ -508,6 +515,10 @@ const FAVORITES_SEARCH_SURFACE: FavoritesSearchSurface = 'window';
 async function openFavoritesSearch(): Promise<'overlay' | 'panel' | 'window'> {
   if (FAVORITES_SEARCH_SURFACE === 'window') {
     try {
+      // Marked first: a palette already open would otherwise be closed by the
+      // tabs window taking focus on its way to the front.
+      await markPaletteOpened();
+      await raiseTabsWindow();
       await openSingletonWindow('palette');
       await recordShortcutRun({
         opened: true,
@@ -699,6 +710,13 @@ const SINGLETON_WINDOWS = {
     // Small, to sit beside the meeting.
     defaults: { width: 420, height: 480 }
   },
+  tabs: {
+    page: 'tabswindow.html',
+    boundsKey: 'tabsWindowBounds',
+    // Only until the page has loaded and put itself at the left edge of its
+    // screen: see useLeftEdge.
+    defaults: { width: TABS_WINDOW_WIDTH, height: 900 }
+  },
   panel: {
     page: 'sidepanel.html',
     boundsKey: 'panelWindowBounds',
@@ -796,6 +814,28 @@ async function openSingletonWindow(
 }
 
 /**
+ * Brings the tabs window to the front, opening it if it is not there.
+ *
+ * It takes focus on the way, since a window cannot be raised without it, so
+ * whatever is meant to have focus is opened or focused after this. A failure is
+ * only reported: the favorites search must open regardless.
+ */
+async function raiseTabsWindow(): Promise<void> {
+  try {
+    await openSingletonWindow('tabs');
+  } catch {
+    // The remembered place may be on a screen that is no longer attached, which
+    // the browser refuses outright.
+    try {
+      await chrome.storage.local.remove(SINGLETON_WINDOWS.tabs.boundsKey);
+      await openSingletonWindow('tabs');
+    } catch (error) {
+      console.warn('[tabs window] could not be raised', error);
+    }
+  }
+}
+
+/**
  * Where to put a window that has never been placed.
  *
  * Centred on the browser window in front rather than on the screen, since that
@@ -807,7 +847,11 @@ async function centredOnCurrentWindow(size: {
   height: number;
 }): Promise<{ left: number; top: number } | Record<string, never>> {
   try {
-    const current = await chrome.windows.getLastFocused();
+    // An ordinary window, since the tabs window is raised just before the
+    // palette and centring on that would put the palette at the screen's edge.
+    const current = await chrome.windows.getLastFocused({
+      windowTypes: ['normal']
+    });
     if (
       current.left == null ||
       current.top == null ||

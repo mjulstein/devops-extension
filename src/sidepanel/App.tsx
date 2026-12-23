@@ -102,7 +102,7 @@ export function App({ initialTab }: AppProps = {}) {
             void controller.onPromoteTabGroup(domain);
           }}
           onReorderGroups={(keys) => {
-            void controller.onReorderTabGroups(keys);
+            controller.onReorderTabGroups(keys);
           }}
         />
       ) : null}
